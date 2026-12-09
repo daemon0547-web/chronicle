@@ -1,0 +1,9 @@
+{
+  "id": "chronicle",
+  "name": "Chronicle",
+  "version": "0.2.0",
+  "minAppVersion": "1.4.0",
+  "description": "Create, edit and embed interactive family trees. Each tree is a readable Markdown note; no note per person needed.",
+  "author": "Dae",
+  "isDesktopOnly": false
+}

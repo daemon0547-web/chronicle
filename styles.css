@@ -1,0 +1,550 @@
+.ft-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ft-embed {
+  width: 100%;
+  position: relative;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: var(--background-primary);
+}
+
+.ft-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+/* Dynamic HTML Card */
+.ft-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between; /* Pushes Name to top, Dates to bottom */
+  border-radius: 8px;
+  border: 2px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  padding: 8px 6px 10px 6px; /* Margin around everything */
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s;
+  overflow: hidden;
+}
+
+.ft-card:hover {
+  border-width: 2px;
+  border-color: var(--interactive-accent);
+  transform: scale(1.02);
+}
+
+.ft-card-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-normal);
+  text-align: center;
+  line-height: 1.2;
+  word-break: break-word;
+  flex-shrink: 0;
+}
+
+/* Names that open a linked note */
+.ft-card-name.has-note {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ft-card-name.has-note:hover {
+  color: var(--text-accent);
+}
+
+/* Image container to allow cropping and margins */
+.ft-card-image-container {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 0; /* Important for flex children */
+  margin: 4px 0;
+}
+
+/* The frame clips a zoomed image */
+.ft-card-image-frame {
+  width: 90%; /* Keeps a margin between image and card border */
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.ft-card-image-frame.is-whole {
+  box-shadow: none;
+}
+
+.ft-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Same shape as the image area of a card */
+.ft-card-image-frame.ft-image-preview {
+  width: 115px;
+  height: 110px;
+  margin: 8px auto;
+  background: var(--background-secondary);
+}
+
+.ft-image-options summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.ft-card-dates {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* Lines chosen in the settings (Card contents), under the photo */
+.ft-card-lines {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* One line each; 16px tall, as CARD_LINE_H in cardFields.ts */
+.ft-card-line {
+  font-size: 11px;
+  line-height: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Lines */
+.ft-link {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.5;
+}
+
+.ft-link.ft-spouse {
+  stroke: var(--text-muted);
+  stroke-width: 2;
+}
+
+.ft-spouse-dates {
+  fill: var(--text-normal);
+  font-size: 11px;
+  font-style: italic;
+  font-weight: normal;
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Birth / marriage order numbers */
+.ft-order {
+  pointer-events: none;
+}
+
+.ft-order rect {
+  fill: var(--interactive-accent);
+}
+
+.ft-order text {
+  fill: var(--text-on-accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ft-empty,
+.ft-error {
+  padding: 16px;
+  color: var(--text-muted);
+}
+
+.ft-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ft-toolbar input[type="number"] {
+  width: 56px;
+}
+
+.ft-search {
+  position: relative;
+}
+
+.ft-search input[type="search"] {
+  width: 180px;
+}
+
+.ft-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-s);
+  padding: 4px 0;
+}
+
+.ft-search-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ft-search-item.is-selected,
+.ft-search-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.ft-search-date,
+.ft-search-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.ft-search-empty {
+  padding: 4px 10px;
+}
+
+.ft-node.is-found .ft-card {
+  box-shadow: 0 0 0 3px var(--interactive-accent);
+}
+
+/* The selected card, which keyboard shortcuts act on */
+.ft-node.is-selected .ft-card {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.ft-view-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.ft-rel h4 {
+  margin: 12px 0 4px;
+}
+
+.ft-rel-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.ft-rel-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ft-modal-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.ft-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Tabs of the person form */
+.ft-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+button.ft-tab {
+  height: auto;
+  padding: 4px 10px;
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+button.ft-tab.is-active {
+  color: var(--text-on-accent);
+  background-color: var(--interactive-accent);
+}
+
+.ft-event {
+  padding: 0 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+/* Palette swatches in the person modal */
+button.ft-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+
+button.ft-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--interactive-accent);
+}
+
+/* Person form in a sidebar: let rows wrap when the panel is narrow */
+.ft-person-sidebar .setting-item,
+.ft-person-sidebar .setting-item-control,
+.ft-person-sidebar .ft-rel-actions,
+.ft-person-sidebar .ft-modal-buttons {
+  flex-wrap: wrap;
+}
+
+.ft-person-sidebar .setting-item {
+  gap: 8px;
+}
+
+/* Groups */
+.ft-group-ring {
+  fill: none;
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.ft-group-legend {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  max-width: calc(100% - 16px);
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.ft-group-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ft-group-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 3px solid;
+  box-sizing: border-box;
+}
+
+.ft-group-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.ft-group-row input[type="text"] {
+  flex: 1;
+}
+
+.ft-group-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+
+/* Problems found while reading a hand-edited tree note */
+.ft-warnings {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  max-height: 40%;
+  overflow: auto;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-warning);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.ft-warnings summary {
+  cursor: pointer;
+}
+
+
+/* Choose the other parent before adding a child */
+.ft-choose-parent .ft-choose-filter {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.ft-choose-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.ft-choose-person {
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+}
+.ft-choose-person small {
+  color: var(--text-muted);
+}
+
+/* Toolbar icon buttons (undo, redo): borderless, like Obsidian's own */
+.ft-toolbar .ft-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+/* Right-click ring of options around a card */
+.ft-card-menu-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+
+.ft-card-menu {
+  position: absolute;
+  width: 0;
+  height: 0;
+  outline: none;
+}
+
+.ft-card-menu-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-s);
+  cursor: pointer;
+  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
+  animation: ft-card-menu-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--i) * 25ms);
+}
+
+.ft-card-menu-item:hover {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.12);
+}
+
+.ft-card-menu-item svg {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes ft-card-menu-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-card-menu-item {
+    animation: none;
+  }
+}
+
+/* options that don't do anything yet */
+.ft-card-menu-item.is-placeholder {
+  color: var(--text-faint);
+}
+
+/* People whose note is gone, with ways to fix them */
+.ft-missing-person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* A person of another tree, shown here because of a link */
+.ft-node.is-guest .ft-card {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.ft-node.is-guest .ft-card:hover {
+  opacity: 0.85;
+}
+
+.ft-card {
+  position: relative;
+}
+
+/* Corner button of a guest card: opens their own tree */
+.ft-card-guest-link {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
+  border-radius: 4px;
+  box-shadow: none;
+  cursor: pointer;
+}
