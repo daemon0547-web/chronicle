@@ -162,6 +162,31 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
           })
       );
 
+    new Setting(containerEl).setName("Privacy").setHeading();
+
+    new Setting(containerEl)
+      .setName("Mask living people")
+      .setDesc(
+        "Handy before sharing a screenshot. Anyone without a death date is shown as “Living Smith” with only their birth year, like “1980–”; their photo and details are hidden. Nothing is changed in your files."
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.maskLiving).onChange(async (value) => {
+          this.plugin.settings.maskLiving = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshViews();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("Open tree info with a tree")
+      .setDesc("Shows the Tree info panel (numbers about the tree, and answers to relationship questions) in the right sidebar when a family tree opens. You can always open it from the command “Show tree info panel”.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.openInfoPanel).onChange(async (value) => {
+          this.plugin.settings.openInfoPanel = value;
+          await this.plugin.saveSettings();
+        })
+      );
+
     this.displayDates(containerEl);
     this.displayGedcom(containerEl);
     this.displayColors(containerEl);

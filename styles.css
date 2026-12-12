@@ -548,3 +548,48 @@ button.ft-swatch.is-selected {
   box-shadow: none;
   cursor: pointer;
 }
+
+/* Tree info panel (right sidebar) */
+.ft-info-title {
+  margin: 0 0 8px;
+}
+
+.ft-info-section {
+  margin-bottom: 16px;
+}
+
+.ft-info-heading {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.ft-info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ft-info-label {
+  color: var(--text-muted);
+}
+
+.ft-info-value {
+  text-align: right;
+}
+
+.ft-info-result {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.ft-info-clear {
+  margin-top: 4px;
+}

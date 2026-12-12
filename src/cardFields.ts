@@ -1,6 +1,7 @@
 import { getCustomValue } from "./customFields";
 import { formatDate } from "./dates";
 import { DETAIL_FIELDS } from "./fields";
+import { isLiving, maskedDates } from "./privacy";
 import { Person } from "./types";
 
 /**
@@ -43,9 +44,14 @@ export function cardFieldLabel(id: string): string {
 
 /**
  * What one person's card shows: the photo, and a line per chosen detail in the
- * order chosen. Empty values and unknown options are left out.
+ * order chosen. Empty values and unknown options are left out. With maskLiving, a
+ * living person shows no photo and no details, only the masked dates.
  */
-export function cardContent(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS): { photo: boolean; lines: CardLine[] } {
+export function cardContent(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false): { photo: boolean; lines: CardLine[] } {
+  if (maskLiving && isLiving(p)) {
+    const text = maskedDates(p);
+    return { photo: false, lines: fields.includes("dates") && text ? [{ id: "dates", label: cardFieldLabel("dates"), text }] : [] };
+  }
   const lines: CardLine[] = [];
   for (const id of fields) {
     if (id === "photo" || lines.some((l) => sameId(l.id, id))) continue;

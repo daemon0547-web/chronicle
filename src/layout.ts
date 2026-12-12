@@ -13,8 +13,8 @@ export const NODE_W = 140;
 export const NODE_H = 120; // legacy default, real heights come from cardHeight()
 
 /** Card height from what it shows. Keep in sync with styles.css (.ft-card). */
-export function cardHeight(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS): number {
-  const { photo, lines } = cardContent(p, fields);
+export function cardHeight(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false): number {
+  const { photo, lines } = cardContent(p, fields, maskLiving);
   let h = 45; // name + padding
   if (photo) h += 100;
   for (const line of lines) h += line.id === "dates" ? 20 : CARD_LINE_H;
@@ -123,7 +123,7 @@ export function relationLabel(rel: SpouseRelation): string {
   return [formatDate(rel.startDate), formatDate(rel.endDate)].filter(Boolean).join("–");
 }
 
-export function computeLayout(people: Person[], measure: TextMeasure, cardFields: readonly string[] = DEFAULT_CARD_FIELDS): LayoutResult {
+export function computeLayout(people: Person[], measure: TextMeasure, cardFields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false): LayoutResult {
   const byId = new Map(people.map((p) => [p.id, p]));
   const gen = computeGenerations(people, byId);
 
@@ -339,7 +339,7 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
     const lanes = Math.max(0, ...rows.get(g)!.map((u) => u.lanes));
     return lanes ? SPOUSE_PAD + lanes * SPOUSE_STEP : 0;
   };
-  const hOf = new Map(people.map((p) => [p.id, cardHeight(p, cardFields)]));
+  const hOf = new Map(people.map((p) => [p.id, cardHeight(p, cardFields, maskLiving)]));
   const rowH = new Map<number, number>();
   const rowMinH = new Map<number, number>();
   for (const p of people) {

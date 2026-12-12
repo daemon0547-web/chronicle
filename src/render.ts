@@ -1,4 +1,5 @@
 import { cardContent } from "./cardFields";
+import { isLiving, maskedName } from "./privacy";
 import * as d3 from "d3";
 import { imageStyle } from "./image";
 import { computeLayout, NODE_W } from "./layout";
@@ -27,8 +28,12 @@ export interface RenderContext {
   onCreateNote?: (personId: string) => void;
   /** "Add parent / child / spouse" in a card's ring; without it those options are not offered. */
   onAddRelative?: (personId: string, kind: RelativeKind) => void;
+  /** "Relationship" in a card's ring: ask how another person is related to this one; without it the option is not offered. */
+  onRelationship?: (personId: string) => void;
   /** What cards show under the name (see cardFields.ts); photo and dates when not given. */
   cardFields?: readonly string[];
+  /** Show living people as "Living <surname>" with only their birth year (for sharing screenshots). */
+  maskLiving?: boolean;
   /** The corner link of a guest card (a person of another tree): open their own tree. */
   onGuestTree?: (guest: GuestOf) => void;
   /** The person whose card is drawn as selected. */
@@ -83,7 +88,7 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
   }
   const groupById = new Map(view.groups.map((g) => [g.id, g]));
 
-  const layout = computeLayout(view.people, measureLabel, ctx.cardFields);
+  const layout = computeLayout(view.people, measureLabel, ctx.cardFields, ctx.maskLiving);
   const width = layout.width + PAD * 2;
   const height = layout.height + PAD * 2;
 
@@ -196,7 +201,10 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
           { icon: "heart", label: "Add spouse", run: () => ctx.onAddRelative!(p.id, "spouse") },
         ]
       : [];
-    openCardMenu(container, this, [...first, ...relatives, ...PLACEHOLDER_ITEMS, { icon: "trash-2", label: "Delete" }]);
+    const relationship: CardMenuItem[] = ctx.onRelationship
+      ? [{ icon: "users", label: "Relationship", run: () => ctx.onRelationship!(p.id) }]
+      : [];
+    openCardMenu(container, this, [...first, ...relatives, ...relationship, ...PLACEHOLDER_ITEMS, { icon: "trash-2", label: "Delete" }]);
   });
 
   // Group rings: one coloured outline per group, stacked outward around the card.
@@ -234,9 +242,11 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
       let html = p.guest
         ? `<button type="button" class="ft-card-guest-link" title="From another tree: open it there" aria-label="Open in its tree">↗</button>`
         : "";
-      html += `<div class="ft-card-name${noteLink(p.note) ? " has-note" : ""}">${escapeHtml(truncate(p.name, 20))}</div>`;
+      const masked = !!ctx.maskLiving && isLiving(p);
+      const shownName = masked ? maskedName(p) : p.name;
+      html += `<div class="ft-card-name${!masked && noteLink(p.note) ? " has-note" : ""}">${escapeHtml(truncate(shownName, 20))}</div>`;
 
-      const { photo, lines } = cardContent(p, ctx.cardFields);
+      const { photo, lines } = cardContent(p, ctx.cardFields, ctx.maskLiving);
       if (photo && p.image) {
         html += `<div class="ft-card-image-container">`;
         html += `<div class="ft-card-image-frame${p.showWholeImage ? " is-whole" : ""}">`;

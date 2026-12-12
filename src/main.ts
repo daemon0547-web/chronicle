@@ -8,11 +8,14 @@ import { CustomField, fieldsFor, readFields } from "./customFields";
 import { registerTreeCommands } from "./commands";
 import { RelativeKind, renderTree } from "./render";
 import { ChooseParentModal } from "./ui/ChooseParentModal";
-import { BranchOptions, removePerson, sourceLink } from "./service";
+import { BranchOptions, findPerson, removePerson, sourceLink } from "./service";
+import { describeRelationship } from "./relationship";
+import { PickPersonModal } from "./ui/PickPersonModal";
 import { CardColors, DEFAULT_GENDER_COLORS, ExtraColors, GenderColors, PALETTES } from "./palettes";
 import { FamilyTreeSettingTab } from "./settings";
 import { TreeStore } from "./store";
-import { FamilyTreeFile } from "./types";
+import { FamilyTreeFile, Person } from "./types";
+import { INFO_VIEW_TYPE, InfoView } from "./view/InfoView";
 import type { PersonEditorOptions } from "./ui/PersonEditor";
 import { ListModal } from "./ui/ListModal";
 import { MissingPersonModal } from "./ui/MissingPersonModal";
@@ -45,6 +48,10 @@ export interface FamilyTreeSettings {
   dateFormat: string;
   /** What cards show under the name: ids from CARD_FIELD_OPTIONS. */
   cardFields: string[];
+  /** Show living people (no death date) as "Living <surname>" with only their birth year. */
+  maskLiving: boolean;
+  /** Open the Tree info panel in the right sidebar when a family tree opens. */
+  openInfoPanel: boolean;
   /** Custom person fields every tree has (presets); trees can add their own. */
   customFields: CustomField[];
 }
@@ -61,6 +68,8 @@ const DEFAULT_SETTINGS: FamilyTreeSettings = {
   dateOrder: DEFAULT_DATE_SETTINGS.readOrder,
   dateFormat: DEFAULT_DATE_SETTINGS.displayFormat,
   cardFields: [...DEFAULT_CARD_FIELDS],
+  maskLiving: false,
+  openInfoPanel: true,
   customFields: [],
 };
 
@@ -75,6 +84,10 @@ export default class FamilyTreePlugin extends Plugin {
   private knownTrees = new Set<string>();
   /** Holds the note preview currently on screen. */
   private hoverParent: HoverParent = { hoverPopover: null };
+  /** The tree the info panel describes: the one in the tree tab the reader is looking at. */
+  infoSubject: { path: string; tree: FamilyTreeFile } | null = null;
+  /** Relationship questions answered in the info panel, newest first. Names are looked up when drawn, so masking always applies. */
+  private relationshipLog: { path: string; fromId: string; toId: string }[] = [];
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -89,6 +102,15 @@ export default class FamilyTreePlugin extends Plugin {
 
     this.registerView(VIEW_TYPE, (leaf) => new TreeView(leaf, this));
     this.registerView(PERSON_VIEW_TYPE, (leaf) => new PersonView(leaf, this));
+    this.registerView(INFO_VIEW_TYPE, (leaf) => new InfoView(leaf, this));
+    this.addCommand({ id: "show-tree-info", name: "Show tree info panel", callback: () => void this.openInfoPanel() });
+    // switching to another tree tab: the panel follows
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", (leaf) => {
+        const view = leaf?.view;
+        if (view instanceof TreeView && view.filePath && view.shownTree) this.setInfoSubject(view.filePath, view.shownTree);
+      })
+    );
     this.patchLeaves();
     // Preview on plain hover; users can require Ctrl/Cmd in the Page preview settings.
     this.registerHoverLinkSource(HOVER_SOURCE, { display: "Chronicle", defaultMod: false });
@@ -365,6 +387,7 @@ export default class FamilyTreePlugin extends Plugin {
     }
     // Embedded trees in notes redraw too (e.g. after a colour change).
     this.listeners.forEach((set) => set.forEach((callback) => callback()));
+    this.refreshInfo();
   }
 
   async activateView(filePath?: string): Promise<void> {
@@ -428,6 +451,68 @@ export default class FamilyTreePlugin extends Plugin {
     }
     // The default, and the fallback if no sidebar is available.
     new PersonModal(this.app, this, opts).open();
+  }
+
+  /** Asks who to compare with, then shows in the info panel how that person is related to this one. */
+  askRelationship(path: string, tree: FamilyTreeFile, personId: string): void {
+    const from = findPerson(tree, personId);
+    if (!from) return;
+    const others = tree.people.filter((p) => p.id !== personId);
+    if (!others.length) {
+      new Notice("There is nobody else in this tree yet.");
+      return;
+    }
+    new PickPersonModal(this.app, others, (other) => void this.showRelationship(path, tree, from, other)).open();
+  }
+
+  private async showRelationship(path: string, tree: FamilyTreeFile, from: Person, other: Person): Promise<void> {
+    const same = (r: { path: string; fromId: string; toId: string }) => r.path === path && r.fromId === from.id && r.toId === other.id;
+    this.relationshipLog = [{ path, fromId: from.id, toId: other.id }, ...this.relationshipLog.filter((r) => !same(r))].slice(0, 50);
+    this.setInfoSubject(path, tree);
+    // without a sidebar to put the panel in, say it in a message instead
+    if (!(await this.openInfoPanel())) new Notice(describeRelationship(tree.people, from, other, this.settings.maskLiving), 12000);
+  }
+
+  relationshipsOf(path: string): { fromId: string; toId: string }[] {
+    return this.relationshipLog.filter((r) => r.path === path);
+  }
+
+  clearRelationships(path: string): void {
+    this.relationshipLog = this.relationshipLog.filter((r) => r.path !== path);
+    this.refreshInfo();
+  }
+
+  /** Tells the info panel which tree to describe, and redraws it. */
+  setInfoSubject(path: string, tree: FamilyTreeFile): void {
+    this.infoSubject = { path, tree };
+    this.refreshInfo();
+  }
+
+  refreshInfo(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(INFO_VIEW_TYPE)) {
+      if (leaf.view instanceof InfoView) leaf.view.render();
+    }
+  }
+
+  /** Shows the info panel in the right sidebar, opening it first if needed. False when there is no sidebar to put it in. */
+  async openInfoPanel(): Promise<boolean> {
+    let leaf = this.app.workspace.getLeavesOfType(INFO_VIEW_TYPE)[0];
+    if (!leaf) {
+      const created = this.app.workspace.getRightLeaf(false);
+      if (!created) return false;
+      await created.setViewState({ type: INFO_VIEW_TYPE, active: false });
+      leaf = created;
+    }
+    await this.app.workspace.revealLeaf(leaf);
+    return true;
+  }
+
+  /** When a tree opens: opens the info panel too, unless it already is open or the setting is off. */
+  offerInfoPanel(): void {
+    if (!this.settings.openInfoPanel) return;
+    this.app.workspace.onLayoutReady(() => {
+      if (!this.app.workspace.getLeavesOfType(INFO_VIEW_TYPE).length) void this.openInfoPanel();
+    });
   }
 
   /** Opens a linked note in a new tab. A missing note is reported rather than created. */
@@ -588,11 +673,13 @@ export default class FamilyTreePlugin extends Plugin {
           options,
           colors: this.cardColors(),
           cardFields: this.settings.cardFields,
+          maskLiving: this.settings.maskLiving,
           imageSrc: (value) => this.imageSrc(value, path),
           onPersonClick: (personId) => void this.openPersonOf(path, tree, personId),
           onGuestTree: (guest) => void this.openTreeAt(guest.tree, guest.id),
           onCreateNote: (personId) => void this.createPersonNote(path, personId),
           onAddRelative: (personId, kind) => void this.addRelative(path, personId, kind),
+          onRelationship: (personId) => this.askRelationship(path, tree, personId),
           onNoteClick: (link) => this.openNote(link, path),
           onNoteHover: (link, event, target) => this.previewNote(link, path, event, target),
         });
@@ -624,6 +711,8 @@ export default class FamilyTreePlugin extends Plugin {
     if (typeof this.settings.dateFormat !== "string") this.settings.dateFormat = DEFAULT_DATE_SETTINGS.displayFormat;
     const fields: unknown = saved.cardFields;
     this.settings.cardFields = Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string") : [...DEFAULT_CARD_FIELDS];
+    this.settings.maskLiving = saved.maskLiving === true;
+    this.settings.openInfoPanel = saved.openInfoPanel !== false;
     this.settings.customFields = readFields(saved.customFields);
     this.applyDateSettings();
   }

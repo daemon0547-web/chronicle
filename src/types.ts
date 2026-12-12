@@ -55,7 +55,7 @@ export interface Person extends Details {
   color?: string; // custom hex colour
   colorSlot?: ColorSlot; // palette colour; follows the selected palette
   image?: string;
-  imagePosition?: string; // NEW: for cropping (e.g., "50% 50%")
+  imagePosition?: string; // where the picture is cropped, e.g. "50% 50%"
   imageZoom?: number; // above 1 when zoomed in
   showWholeImage?: boolean; // fit the whole image instead of cropping it
   parents: string[];

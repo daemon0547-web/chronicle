@@ -26,6 +26,12 @@ export class TreeView extends ItemView {
   private redoButton: HTMLButtonElement | null = null;
   private controls: TreeControls | null = null;
   private tree: FamilyTreeFile | null = null;
+  /** Whether this tab has already offered to open the info panel, so closing it is not undone by each redraw. */
+  private infoOffered = false;
+  /** The tree as last drawn, for the info panel. */
+  get shownTree(): FamilyTreeFile | null {
+    return this.tree;
+  }
   /** The last card clicked or right-clicked; keyboard shortcuts act on this person. */
   private selectedId: string | null = null;
   private searchInput: HTMLInputElement | null = null;
@@ -229,6 +235,13 @@ export class TreeView extends ItemView {
     }
     if (!body.isConnected) return;
     this.tree = tree;
+    // the info panel describes the tab being looked at, and keeps up with edits to its tree
+    const info = this.plugin.infoSubject;
+    if (this.app.workspace.getActiveViewOfType(TreeView) === this || !info || info.path === path) this.plugin.setInfoSubject(path, tree);
+    if (!this.infoOffered) {
+      this.infoOffered = true;
+      this.plugin.offerInfoPanel();
+    }
     // another tree, or the person was deleted: nobody is selected
     if (this.selectedId && !tree.people.some((p) => p.id === this.selectedId)) this.selectedId = null;
     if (this.undoButton) this.undoButton.disabled = !this.plugin.canUndo(path);
@@ -255,11 +268,13 @@ export class TreeView extends ItemView {
       onZoom: (state) => (this.zoom = { key: zoomKey, state }),
       colors: this.plugin.cardColors(),
       cardFields: this.plugin.settings.cardFields,
+      maskLiving: this.plugin.settings.maskLiving,
       imageSrc: (value) => this.plugin.imageSrc(value, path),
       onPersonClick: (personId) => void this.plugin.openPersonOf(path, tree, personId),
       onGuestTree: (guest) => void this.plugin.openTreeAt(guest.tree, guest.id),
       onCreateNote: (personId) => void this.plugin.createPersonNote(path, personId),
       onAddRelative: (personId, kind) => void this.plugin.addRelative(path, personId, kind),
+      onRelationship: (personId) => this.plugin.askRelationship(path, tree, personId),
       selectedId: this.selectedId ?? undefined,
       onSelect: (personId) => (this.selectedId = personId),
       onNoteClick: (link) => this.plugin.openNote(link, path),

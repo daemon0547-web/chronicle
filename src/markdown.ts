@@ -948,11 +948,10 @@ export function personNoteWriter(tree: FamilyTreeFile, opts: WriteOptions = {}):
       else childrenOf.set(parent, [c.id]);
     }
   }
-  return (p) => writePersonNote(tree, p, opts, link, groupRef, nameOf, childrenOf);
+  return (p) => writePersonNote(p, opts, link, groupRef, nameOf, childrenOf);
 }
 
 function writePersonNote(
-  tree: FamilyTreeFile,
   p: Person,
   opts: WriteOptions,
   link: (id: string) => string,
