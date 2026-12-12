@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in Chronicle is broken or behaves unexpectedly.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Chronicle! Chronicle is in beta, so bug reports are very valuable.
+        **Back up your vault before testing on important data.**
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem. Screenshots or screen recordings are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a tree...
+        2. Right-click a card...
+        3. Click...
+    validations:
+      required: true
+  - type: input
+    id: chronicle-version
+    attributes:
+      label: Chronicle version
+      description: Settings > Community plugins > Chronicle.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: obsidian-version
+    attributes:
+      label: Obsidian version
+      description: Settings > General (bottom of the page).
+      placeholder: "1.8.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iOS / iPadOS
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors (optional)
+      description: Open the developer console with Ctrl+Shift+I (Cmd+Option+I on macOS) and paste any red errors here.
+      render: shell
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Other plugins that might interfere, a sample tree note (remove private data), etc.
