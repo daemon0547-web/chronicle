@@ -60,6 +60,11 @@ export class TreeView extends ItemView {
     return this.filePath ? this.filePath.split("/").pop()!.replace(/\.md$/, "") : "Family tree";
   }
 
+  /** Obsidian reads the tab's title once; this makes it read it again after the tree changes. */
+  private updateTabTitle(): void {
+    (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
+  }
+
   getIcon(): string {
     return "network";
   }
@@ -120,6 +125,7 @@ export class TreeView extends ItemView {
       else this.filePath = null;
     }
     if (!this.filePath && files.length) this.filePath = files[0].path;
+    this.updateTabTitle();
 
     const toolbar = this.toolbarEl;
     toolbar.empty();
