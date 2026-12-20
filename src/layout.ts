@@ -1,4 +1,6 @@
 import { CARD_LINE_H, cardContent, DEFAULT_CARD_FIELDS } from "./cardFields";
+import { reduceCrossings } from "./crossings";
+import { chooseAnchor, sideKeys } from "./sides";
 import { formatDate } from "./dates";
 import { dateKey, numbersWhenOutOfOrder, sortByDate } from "./order";
 import { Person, SpouseRelation } from "./types";
@@ -117,13 +119,19 @@ interface Pt {
 
 const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const avg = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
+/** Past this many units the crossing polish is skipped, so a huge tree still draws quickly. */
+const MAX_POLISHED_UNITS = 400;
 const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
 
 export function relationLabel(rel: SpouseRelation): string {
   return [formatDate(rel.startDate), formatDate(rel.endDate)].filter(Boolean).join("–");
 }
 
-export function computeLayout(people: Person[], measure: TextMeasure, cardFields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false): LayoutResult {
+/**
+ * Places everyone. The tree grows upward from an anchor person (named in `anchorName`, or else
+ * the person with the most known ancestors), so each side of their family keeps to its own side.
+ */
+export function computeLayout(people: Person[], measure: TextMeasure, cardFields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false, anchorName = ""): LayoutResult {
   const byId = new Map(people.map((p) => [p.id, p]));
   const gen = computeGenerations(people, byId);
 
@@ -226,16 +234,49 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
     return left(c.r) - c.entryDx / 2;
   };
 
-  // ---- initial placement: pack each row
-  for (const g of rowIds) packRow(rows.get(g)!, rows.get(g)!.map(() => 0));
+  // ---- family sides: where each unit above the anchor belongs among the others of its row
+  const unitKey = new Map<Unit, number>();
+  const anchor = chooseAnchor(people, gen, anchorName);
+  if (anchor) {
+    const keys = sideKeys(people, anchor, (id) => unitOf.get(id)!.members);
+    for (const u of units) {
+      const own = u.members.map((m) => keys.get(m.id)).filter((k): k is number => k !== undefined);
+      if (own.length) unitKey.set(u, avg(own));
+    }
+  }
+  /** Puts the units that have a place in the family in that order, within the spots they already occupy. */
+  const keepSides = (row: Unit[]) => {
+    const spots: number[] = [];
+    const keyed: Unit[] = [];
+    row.forEach((u, i) => {
+      if (unitKey.has(u)) {
+        spots.push(i);
+        keyed.push(u);
+      }
+    });
+    keyed.sort((a, b) => unitKey.get(a)! - unitKey.get(b)! || a.x - b.x);
+    spots.forEach((spot, i) => (row[spot] = keyed[i]));
+  };
 
+  // ---- initial placement: pack each row
+  for (const g of rowIds) {
+    keepSides(rows.get(g)!);
+    packRow(rows.get(g)!, rows.get(g)!.map(() => 0));
+  }
+
+  /** A person's birth as a number, worked out once. */
+  const birthKeys = new Map<string, number | undefined>();
+  const birthKey = (p: Person): number | undefined => {
+    if (!birthKeys.has(p.id)) birthKeys.set(p.id, dateKey(p.birth));
+    return birthKeys.get(p.id);
+  };
   /** Dated children of a list that live in this row, oldest first (ties keep their current order). */
   const byBirth = (children: Person[], row: Unit[]) => {
     const place = new Map<Unit, number>();
     row.forEach((u, i) => place.has(u) || place.set(u, i));
     return children
-      .filter((c) => dateKey(c.birth) !== undefined && place.has(unitOf.get(c.id)!))
-      .sort((a, b) => dateKey(a.birth)! - dateKey(b.birth)! || place.get(unitOf.get(a.id)!)! - place.get(unitOf.get(b.id)!)!);
+      .filter((c) => birthKey(c) !== undefined && place.has(unitOf.get(c.id)!))
+      .sort((a, b) => birthKey(a)! - birthKey(b)! || place.get(unitOf.get(a.id)!)! - place.get(unitOf.get(b.id)!)!);
   };
   /** Moves the units of these children into that order, within the places they already occupy. */
   const arrange = (row: Unit[], ordered: Person[]) => {
@@ -299,6 +340,7 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
       if (reorder) {
         sortRow(row, targets);
         orderSiblings(row);
+        keepSides(row);
       }
       packRow(row, row.map((u) => (wishes.has(u) ? avg(wishes.get(u)!) : u.x)));
     }
@@ -324,6 +366,7 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
           row.splice(at === -1 ? row.length : at, 0, u);
         }
       }
+      keepSides(row);
       packRow(row, row.map((u) => target.get(u)!));
     }
   };
@@ -331,6 +374,40 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
   for (let i = 0; i < 12; i++) {
     topDown(true);
     bottomUp();
+  }
+
+  // ---- polish: move people to the spot in their row where the fewest parent and child lines cross
+  if (units.length <= MAX_POLISHED_UNITS) {
+    const links: [Unit, Unit][] = [];
+    for (const grp of groups) {
+      for (const parentUnit of new Set(grp.parents.map((x) => unitOf.get(x.id)!))) {
+        for (const childUnit of new Set(grp.children.map((c) => unitOf.get(c.id)!))) {
+          if (parentUnit !== childUnit && parentUnit.gen < childUnit.gen) links.push([parentUnit, childUnit]);
+        }
+      }
+    }
+    const unitsOfParent = new Map<string, Unit[]>();
+    for (const u of units) {
+      for (const id of new Set(u.members.flatMap((m) => m.parents))) {
+        const list = unitsOfParent.get(id);
+        if (list) list.push(u);
+        else unitsOfParent.set(id, [u]);
+      }
+    }
+    reduceCrossings(
+      rows,
+      rowIds,
+      links,
+      {
+        sideOf: (u) => unitKey.get(u),
+        bornOf: (u) => {
+          const keys = u.members.map((m) => birthKey(m)).filter((k): k is number => k !== undefined);
+          return keys.length ? Math.min(...keys) : undefined;
+        },
+        siblingsOf: (u) => [...new Set(u.members.flatMap((m) => m.parents).flatMap((id) => unitsOfParent.get(id) ?? []))].filter((v) => v !== u && v.gen === u.gen),
+      },
+      (row, spots) => packRow(row, spots)
+    );
   }
   topDown(false);
 

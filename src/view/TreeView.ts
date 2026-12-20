@@ -269,6 +269,7 @@ export class TreeView extends ItemView {
       colors: this.plugin.cardColors(),
       cardFields: this.plugin.settings.cardFields,
       maskLiving: this.plugin.settings.maskLiving,
+      layoutAnchor: this.plugin.settings.layoutAnchor,
       imageSrc: (value) => this.plugin.imageSrc(value, path),
       onPersonClick: (personId) => void this.plugin.openPersonOf(path, tree, personId),
       onGuestTree: (guest) => void this.plugin.openTreeAt(guest.tree, guest.id),

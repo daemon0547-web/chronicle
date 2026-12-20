@@ -8,6 +8,7 @@ Interactive family trees for [Obsidian](https://obsidian.md). Each tree is a rea
 
 - **Trees as Markdown notes.** Edit people in a form or by hand in the note; both stay in sync.
 - **Interactive tree view.** Pan, zoom, search, focus on one person's branch, and undo/redo edits.
+- **Families stay together.** The tree grows upward from one person, so their father's family and mother's family keep to their own sides and lines cross as little as possible. The person is picked automatically (the one with the most known ancestors); to choose another, type a name under **Layout** in the settings.
 - **Person editor.** Names, dates, life events, photos, notes and files, in a modal or in the right sidebar.
 - **Quick menu on every card.** Right-click a card to add a parent, child or spouse, create or open the person's note, or ask how they are related to someone else.
 - **Tree info panel.** A right-sidebar panel with numbers about the open tree (people, generations, couples, birth years, average lifespan, common surnames) and the answers to relationship questions.

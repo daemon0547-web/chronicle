@@ -34,6 +34,8 @@ export interface RenderContext {
   cardFields?: readonly string[];
   /** Show living people as "Living <surname>" with only their birth year (for sharing screenshots). */
   maskLiving?: boolean;
+  /** Name of the person the tree grows upward from; the person with the most known ancestors when empty. */
+  layoutAnchor?: string;
   /** The corner link of a guest card (a person of another tree): open their own tree. */
   onGuestTree?: (guest: GuestOf) => void;
   /** The person whose card is drawn as selected. */
@@ -88,7 +90,7 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
   }
   const groupById = new Map(view.groups.map((g) => [g.id, g]));
 
-  const layout = computeLayout(view.people, measureLabel, ctx.cardFields, ctx.maskLiving);
+  const layout = computeLayout(view.people, measureLabel, ctx.cardFields, ctx.maskLiving, ctx.layoutAnchor);
   const width = layout.width + PAD * 2;
   const height = layout.height + PAD * 2;
 

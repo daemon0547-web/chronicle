@@ -162,6 +162,24 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
           })
       );
 
+    new Setting(containerEl).setName("Layout").setHeading();
+
+    new Setting(containerEl)
+      .setName("Grow trees upward from")
+      .setDesc(
+        "The name of the person each tree is arranged around, so their father's family and mother's family stay on their own sides. Leave empty to pick automatically: the person with the most known ancestors. A tree without anyone by this name uses the automatic choice."
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder("Automatic")
+          .setValue(this.plugin.settings.layoutAnchor)
+          .onChange(async (value) => {
+            this.plugin.settings.layoutAnchor = value.trim();
+            await this.plugin.saveSettings();
+            this.plugin.refreshViews();
+          })
+      );
+
     new Setting(containerEl).setName("Privacy").setHeading();
 
     new Setting(containerEl)

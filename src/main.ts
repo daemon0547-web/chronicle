@@ -50,6 +50,8 @@ export interface FamilyTreeSettings {
   cardFields: string[];
   /** Show living people (no death date) as "Living <surname>" with only their birth year. */
   maskLiving: boolean;
+  /** Name of the person trees grow upward from; empty picks the person with the most known ancestors. */
+  layoutAnchor: string;
   /** Open the Tree info panel in the right sidebar when a family tree opens. */
   openInfoPanel: boolean;
   /** Custom person fields every tree has (presets); trees can add their own. */
@@ -69,6 +71,7 @@ const DEFAULT_SETTINGS: FamilyTreeSettings = {
   dateFormat: DEFAULT_DATE_SETTINGS.displayFormat,
   cardFields: [...DEFAULT_CARD_FIELDS],
   maskLiving: false,
+  layoutAnchor: "",
   openInfoPanel: true,
   customFields: [],
 };
@@ -674,6 +677,7 @@ export default class FamilyTreePlugin extends Plugin {
           colors: this.cardColors(),
           cardFields: this.settings.cardFields,
           maskLiving: this.settings.maskLiving,
+          layoutAnchor: this.settings.layoutAnchor,
           imageSrc: (value) => this.imageSrc(value, path),
           onPersonClick: (personId) => void this.openPersonOf(path, tree, personId),
           onGuestTree: (guest) => void this.openTreeAt(guest.tree, guest.id),
@@ -712,6 +716,7 @@ export default class FamilyTreePlugin extends Plugin {
     const fields: unknown = saved.cardFields;
     this.settings.cardFields = Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string") : [...DEFAULT_CARD_FIELDS];
     this.settings.maskLiving = saved.maskLiving === true;
+    this.settings.layoutAnchor = typeof saved.layoutAnchor === "string" ? saved.layoutAnchor : "";
     this.settings.openInfoPanel = saved.openInfoPanel !== false;
     this.settings.customFields = readFields(saved.customFields);
     this.applyDateSettings();
