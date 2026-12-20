@@ -19,7 +19,8 @@ export interface RenderContext {
   colors: CardColors;
   /** Turns a person's photo (web link or vault path) into an <img> address. */
   imageSrc?: (value: string) => string;
-  onPersonClick: (personId: string) => void;
+  /** Opens a person to edit: a double-click on their card, or "Edit" in its ring. A click only selects. */
+  onPersonOpen: (personId: string) => void;
   /** Called when the underlined name of a card with a linked note is clicked. */
   onNoteClick: (link: string) => void;
   /** Called when the pointer moves onto that name. */
@@ -113,6 +114,11 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
     .zoom<SVGSVGElement, unknown>()
     // no limit either way: big trees start out small and need deep zoom to read
     .scaleExtent([0, Infinity])
+    // a double-click on a card opens the person, so it must not also zoom
+    .filter((event: Event & { ctrlKey?: boolean; button?: number }) => {
+      if (event.type === "dblclick" && (event.target as Element | null)?.closest?.(".ft-node")) return false;
+      return (!event.ctrlKey || event.type === "wheel") && !event.button;
+    })
     .on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
       zoomLayer.attr("transform", event.transform.toString());
       ctx.onZoom?.({ k: event.transform.k, x: event.transform.x, y: event.transform.y });
@@ -265,7 +271,12 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
     }
     select(this, n.person.id);
     if (noteName(event)) ctx.onNoteClick(noteLink(n.person.note));
-    else ctx.onPersonClick(n.person.id);
+  });
+  nodes.on("dblclick", (event: MouseEvent, n) => {
+    const target = event.target as Element | null;
+    // the corner link and a name that links to a note have their own click
+    if (target?.closest?.(".ft-card-guest-link") || noteName(event)) return;
+    ctx.onPersonOpen(n.person.id);
   });
   nodes.on("mouseover", (event: MouseEvent, n) => {
     const name = noteName(event);
@@ -295,7 +306,8 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
     const relationship: CardMenuItem[] = ctx.onRelationship
       ? [{ icon: "users", label: "Relationship", run: () => ctx.onRelationship!(p.id) }]
       : [];
-    openCardMenu(container, this, [...first, ...relatives, ...relationship, ...PLACEHOLDER_ITEMS, { icon: "trash-2", label: "Delete" }]);
+    const edit: CardMenuItem = { icon: "pencil", label: "Edit", run: () => ctx.onPersonOpen(p.id) };
+    openCardMenu(container, this, [...first, edit, ...relatives, ...relationship, ...PLACEHOLDER_ITEMS, { icon: "trash-2", label: "Delete" }]);
   });
 
   // Group rings: one coloured outline per group, stacked outward around the card.

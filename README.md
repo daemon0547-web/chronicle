@@ -10,6 +10,7 @@ Interactive family trees for [Obsidian](https://obsidian.md). Each tree is a rea
 - **Interactive tree view.** Pan, zoom, search, focus on one person's branch, and undo/redo edits.
 - **Families stay together.** The tree grows upward from one person, so their father's family and mother's family keep to their own sides and lines cross as little as possible. The person is picked automatically (the one with the most known ancestors); to choose another, type a name under **Layout** in the settings.
 - **Person editor.** Names, dates, life events, photos, notes and files, in a modal or in the right sidebar.
+- **Click to see the family, double-click to edit.** Clicking a card lights up their parents, brothers and sisters, children and partners, and fades the rest; it clears after a few seconds. Double-click a card, press Enter on the selected one, or choose Edit in its menu to open the person.
 - **Quick menu on every card.** Right-click a card to add a parent, child or spouse, create or open the person's note, or ask how they are related to someone else.
 - **Tree info panel.** A right-sidebar panel with numbers about the open tree (people, generations, couples, birth years, average lifespan, common surnames) and the answers to relationship questions.
 - **Relationship calculator.** Works out relations such as "great-aunt", "2nd cousin once removed" or "mother-in-law" between any two people.

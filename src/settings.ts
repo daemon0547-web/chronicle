@@ -150,7 +150,7 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Edit people in")
-      .setDesc("Where the form opens when you add a person or click a card.")
+      .setDesc("Where the form opens when you add a person, double-click a card, press Enter on the selected card, or choose Edit in a card’s menu.")
       .addDropdown((dropdown) =>
         dropdown
           .addOption("modal", "Modal (default)")

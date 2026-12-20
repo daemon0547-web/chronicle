@@ -679,7 +679,7 @@ export default class FamilyTreePlugin extends Plugin {
           maskLiving: this.settings.maskLiving,
           layoutAnchor: this.settings.layoutAnchor,
           imageSrc: (value) => this.imageSrc(value, path),
-          onPersonClick: (personId) => void this.openPersonOf(path, tree, personId),
+          onPersonOpen: (personId) => void this.openPersonOf(path, tree, personId),
           onGuestTree: (guest) => void this.openTreeAt(guest.tree, guest.id),
           onCreateNote: (personId) => void this.createPersonNote(path, personId),
           onAddRelative: (personId, kind) => void this.addRelative(path, personId, kind),

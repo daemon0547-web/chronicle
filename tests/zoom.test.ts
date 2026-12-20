@@ -84,7 +84,7 @@ test("the point under the mouse stays there while zooming with the wheel", () =>
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
   });
   const svg = container.find((e) => e.tagName === "svg")!;
   const card = container.find((e) => e.getAttribute("class") === "ft-node")!;
@@ -111,7 +111,7 @@ test("zooming in and out has no limit, so big trees can be read", () => {
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
   });
   const svg = container.find((e) => e.tagName === "svg")!;
   const card = container.find((e) => e.getAttribute("class") === "ft-node")!;
@@ -135,7 +135,7 @@ function drawRow(count: number) {
   const container = new FakeElement("div");
   const controls = renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
   })!;
   const svg = container.find((e) => e.tagName === "svg")!;
   const [, , width, height] = svg.getAttribute("viewBox")!.split(" ").map(Number);
@@ -181,7 +181,7 @@ test("redrawing after an edit or undo keeps the zoom the reader had", () => {
     const container = new FakeElement("div");
     renderTree(container as unknown as HTMLElement, {
       tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-      onPersonClick() {}, onNoteClick() {}, onNoteHover() {}, zoom, onZoom: (z) => seen.push(z),
+      onPersonOpen() {}, onNoteClick() {}, onNoteHover() {}, zoom, onZoom: (z) => seen.push(z),
     });
     const svg = container.find((e) => e.tagName === "svg")!;
     const card = container.find((e) => e.getAttribute("class") === "ft-node")!;
@@ -236,7 +236,7 @@ test("the ring's first option creates the person's note, or opens it once it exi
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick: (link) => opened.push(link), onNoteHover() {},
+    onPersonOpen() {}, onNoteClick: (link) => opened.push(link), onNoteHover() {},
     onCreateNote: (id) => created.push(id),
   });
   const cards = container.findAll((e) => (e.getAttribute("class") ?? "").split(" ").includes("ft-node"));
@@ -266,7 +266,7 @@ test("the ring adds a parent, child or spouse to the card's person", () => {
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
     onAddRelative: (id, kind) => asked.push(`${id}:${kind}`),
   });
   const card = container.find((e) => (e.getAttribute("class") ?? "").split(" ").includes("ft-node"))!;
@@ -292,7 +292,7 @@ test("clicking or right-clicking a card selects that person, and the selection i
     const container = new FakeElement("div");
     renderTree(container as unknown as HTMLElement, {
       tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-      onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+      onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
       selectedId, onSelect: (id) => selected.push(id),
     });
     return container.findAll((e) => (e.getAttribute("class") ?? "").split(" ").includes("ft-node"));
@@ -320,7 +320,7 @@ test("a guest from another tree is drawn faded, with a corner link to their own 
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick: (id) => clicked.push(id), onNoteClick() {}, onNoteHover() {},
+    onPersonOpen: (id) => clicked.push(id), onNoteClick() {}, onNoteHover() {},
     onCreateNote() {},
     onGuestTree: (g) => opened.push(`${g.tree}|${g.id}`),
   });
@@ -330,11 +330,13 @@ test("a guest from another tree is drawn faded, with a corner link to their own 
   assert.ok(ben.getAttribute("class")!.split(" ").includes("is-guest"));
   assert.ok(!ann.getAttribute("class")!.split(" ").includes("is-guest"));
 
-  // the corner link opens their tree; the rest of the card opens the person
+  // the corner link opens their tree; a click on the card only selects; a double-click opens the person
   const link = { closest: (sel: string) => (sel.includes("ft-card-guest-link") ? {} : null) };
   ben.listeners.get("click")!.call(ben, { type: "click", target: link, stopPropagation() {} });
   assert.deepEqual(opened, ["Family Trees/B.md|ben"]);
   ben.listeners.get("click")!.call(ben, { type: "click", target: { closest: () => null } });
+  assert.deepEqual(clicked, [], "a click does not open the person");
+  ben.listeners.get("dblclick")!.call(ben, { type: "dblclick", target: { closest: () => null } });
   assert.deepEqual(clicked, [guest.id]);
 
   // the ring offers their tree instead of making a note here
@@ -357,7 +359,7 @@ test("hovering or clicking a card lights up its parents' lines and cards, and th
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
   });
   const has = (e: FakeElement, cls: string) => (e.getAttribute("class") ?? "").split(" ").includes(cls);
   const svg = container.find((e) => e.tagName === "svg")!;
@@ -412,7 +414,7 @@ test("half-brothers and sisters are lit too, with the lines from the parent they
   const container = new FakeElement("div");
   renderTree(container as unknown as HTMLElement, {
     tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
   });
   const has = (e: FakeElement, cls: string) => (e.getAttribute("class") ?? "").split(" ").includes(cls);
   const cards = container.findAll((e) => has(e, "ft-node"));
@@ -433,7 +435,7 @@ test("a clicked card's family stays lit for a few seconds, and only fades while 
     const container = new FakeElement("div");
     renderTree(container as unknown as HTMLElement, {
       tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
-      onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+      onPersonOpen() {}, onNoteClick() {}, onNoteHover() {},
     });
     const has = (e: FakeElement, cls: string) => (e.getAttribute("class") ?? "").split(" ").includes(cls);
     const svg = container.find((e) => e.tagName === "svg")!;
@@ -463,4 +465,35 @@ test("a clicked card's family stays lit for a few seconds, and only fades while 
   } finally {
     mock.timers.reset();
   }
+});
+
+test("a click only selects a card; a double-click or the ring's Edit button opens the person", () => {
+  const tree = emptyTree();
+  addPerson(tree, createPerson({ id: "ann", name: "Ann" }));
+  addPerson(tree, createPerson({ id: "ben", name: "Ben" }));
+  const opened: string[] = [];
+  const selected: string[] = [];
+  const container = new FakeElement("div");
+  renderTree(container as unknown as HTMLElement, {
+    tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
+    onPersonOpen: (id) => opened.push(id), onNoteClick() {}, onNoteHover() {},
+    onSelect: (id) => selected.push(id),
+  });
+  const cards = container.findAll((e) => (e.getAttribute("class") ?? "").split(" ").includes("ft-node"));
+  const card = (id: string) => cards.find((c) => (c as any).__data__.person.id === id)!;
+  const event = (type: string) => ({ type, target: { closest: () => null }, preventDefault() {}, stopPropagation() {} });
+
+  card("ann").listeners.get("click")!.call(card("ann"), event("click"));
+  assert.deepEqual(selected, ["ann"]);
+  assert.deepEqual(opened, [], "clicking does not open the editor");
+
+  card("ben").listeners.get("dblclick")!.call(card("ben"), event("dblclick"));
+  assert.deepEqual(opened, ["ben"], "double-clicking opens it");
+
+  card("ann").listeners.get("contextmenu")!.call(card("ann"), event("contextmenu"));
+  const edit = container.find((e) => e.getAttribute("aria-label") === "Edit")!;
+  assert.ok(edit, "the ring has a working Edit button");
+  assert.equal(edit.getAttribute("data-icon"), "pencil");
+  edit.onclick({ stopPropagation() {} });
+  assert.deepEqual(opened, ["ben", "ann"]);
 });

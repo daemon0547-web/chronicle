@@ -9,7 +9,6 @@ export interface CardMenuItem {
 
 /** Placeholder options, after the ones that already work; each will get its action later. */
 export const PLACEHOLDER_ITEMS: CardMenuItem[] = [
-  { icon: "pencil", label: "Edit" },
   { icon: "git-branch", label: "Focus branch" },
   { icon: "link", label: "Link note" },
   { icon: "image", label: "Photo" },

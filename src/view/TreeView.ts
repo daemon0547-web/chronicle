@@ -50,6 +50,14 @@ export class TreeView extends ItemView {
     this.scope.register(["Mod"], "z", shortcut((path) => this.plugin.undo(path)));
     this.scope.register(["Mod", "Shift"], "z", shortcut((path) => this.plugin.redo(path)));
     this.scope.register(["Mod"], "y", shortcut((path) => this.plugin.redo(path)));
+    // Enter opens the selected card, like a double-click; on a button or in a box it keeps its own meaning
+    this.scope.register([], "Enter", (event) => {
+      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, select, button, [contenteditable]")) return true;
+      const id = this.selectedId;
+      if (!id || !this.filePath || !this.tree?.people.some((p) => p.id === id)) return true;
+      void this.plugin.openPersonOf(this.filePath, this.tree, id);
+      return false;
+    });
   }
 
   getViewType(): string {
@@ -277,7 +285,7 @@ export class TreeView extends ItemView {
       maskLiving: this.plugin.settings.maskLiving,
       layoutAnchor: this.plugin.settings.layoutAnchor,
       imageSrc: (value) => this.plugin.imageSrc(value, path),
-      onPersonClick: (personId) => void this.plugin.openPersonOf(path, tree, personId),
+      onPersonOpen: (personId) => void this.plugin.openPersonOf(path, tree, personId),
       onGuestTree: (guest) => void this.plugin.openTreeAt(guest.tree, guest.id),
       onCreateNote: (personId) => void this.plugin.createPersonNote(path, personId),
       onAddRelative: (personId, kind) => void this.plugin.addRelative(path, personId, kind),
