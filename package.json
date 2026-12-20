@@ -1,6 +1,6 @@
 {
   "name": "chronicle",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Chronicle: family trees for Obsidian",
   "main": "main.js",
   "scripts": {
