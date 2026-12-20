@@ -2,7 +2,7 @@ import { cardContent } from "./cardFields";
 import { isLiving, maskedName } from "./privacy";
 import * as d3 from "d3";
 import { imageStyle } from "./image";
-import { computeLayout, NODE_W } from "./layout";
+import { computeLayout, NODE_W, pairKey } from "./layout";
 import { cardColor, CardColors } from "./palettes";
 import { applyView, BranchOptions, noteLink } from "./service";
 import { FamilyTreeFile, GuestOf } from "./types";
@@ -128,27 +128,36 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
 
   // Lines first so cards always sit on top of them.
   const links = root.append("g").attr("class", "ft-links");
-  for (const p of layout.parentPaths) {
+  const parentLines = links
+    .selectAll("path.ft-parent")
+    .data(layout.parentPaths)
+    .enter()
+    .append("path")
+    .attr("class", (p) => `ft-link ft-parent${p.kind ? ` ft-parent-${p.kind}` : ""}`)
     // adoptive: dashed, foster: dotted (the same dashes divorced and widowed couples use)
-    const dash = p.kind === "adoptive" ? "6 4" : p.kind === "foster" ? "2 4" : "none";
-    links.append("path").attr("class", `ft-link ft-parent${p.kind ? ` ft-parent-${p.kind}` : ""}`).style("stroke-dasharray", dash).attr("d", p.path);
-  }
+    .style("stroke-dasharray", (p) => (p.kind === "adoptive" ? "6 4" : p.kind === "foster" ? "2 4" : "none"))
+    .attr("d", (p) => p.path);
 
+  const spouseLines = links
+    .selectAll("path.ft-spouse")
+    .data(layout.spouseLines)
+    .enter()
+    .append("path")
+    .attr("class", "ft-link ft-spouse")
+    .style("stroke-dasharray", (line) => {
+      const status = line.relation.status;
+      return status === "divorced" ? "6 4" : status === "widowed" ? "2 4" : status === "partner" || status === "engaged" ? "8 4" : "none";
+    })
+    .attr("d", (line) => line.path);
   for (const line of layout.spouseLines) {
-    let dash = "none";
-    if (line.relation.status === "divorced") dash = "6 4";
-    else if (line.relation.status === "widowed") dash = "2 4";
-    else if (line.relation.status === "partner" || line.relation.status === "engaged") dash = "8 4";
-    links.append("path").attr("class", "ft-link ft-spouse").style("stroke-dasharray", dash).attr("d", line.path);
-    if (line.label) {
-      links
-        .append("text")
-        .attr("class", "ft-spouse-dates")
-        .attr("x", line.labelX)
-        .attr("y", line.labelY)
-        .attr("text-anchor", "middle")
-        .text(line.label);
-    }
+    if (!line.label) continue;
+    links
+      .append("text")
+      .attr("class", "ft-spouse-dates")
+      .attr("x", line.labelX)
+      .attr("y", line.labelY)
+      .attr("text-anchor", "middle")
+      .text(line.label);
   }
 
   const nodes = root
@@ -162,10 +171,90 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
     .attr("transform", (n) => `translate(${n.x},${n.y})`);
 
   const noteName = (event: MouseEvent) => (event.target as Element).closest<HTMLElement>(".ft-card-name.has-note");
+  // ---- a person's direct family: hovering shows it, and clicking a card keeps it shown (a tap does too)
+  // for a few seconds, or until the background is clicked. Lines up to the parents and the parents' cards stand out most;
+  // children, brothers and sisters and partners are lighter, and everyone else fades.
+  const peopleById = new Map(view.people.map((p) => [p.id, p]));
+  let pinned: string | null = null;
+  let hovered: string | null = null;
+  /** A clicked card's family stays lit this long (counted from the click, or from the mouse leaving the cards). */
+  const PIN_MS = 4000;
+  let pinTimer: ReturnType<typeof setTimeout> | undefined;
+  // who is related to whom, worked out once per drawing so lighting a family is quick
+  const childrenOf = new Map<string, string[]>();
+  const partnersOf = new Map<string, Set<string>>();
+  for (const p of view.people) {
+    for (const parent of p.parents) {
+      if (!peopleById.has(parent)) continue;
+      const list = childrenOf.get(parent);
+      if (list) list.push(p.id);
+      else childrenOf.set(parent, [p.id]);
+    }
+    for (const { id: other } of p.spouses) {
+      if (!peopleById.has(other)) continue;
+      for (const [a, b] of [[p.id, other], [other, p.id]]) partnersOf.set(a, (partnersOf.get(a) ?? new Set<string>()).add(b));
+    }
+  }
+  let lit: string | null = null;
+  const highlight = (id: string | null): void => {
+    const me = id ? peopleById.get(id) : undefined;
+    const shown = me?.id ?? null;
+    if (shown === lit) return;
+    lit = shown;
+    const parents = new Set(me?.parents.filter((x) => peopleById.has(x)));
+    const children = new Set(me ? childrenOf.get(me.id) : []);
+    // brothers and sisters, whole or half: anyone who shares a parent
+    const siblings = new Set([...parents].flatMap((parent) => childrenOf.get(parent) ?? []));
+    siblings.delete(me?.id ?? "");
+    const partners = partnersOf.get(me?.id ?? "") ?? new Set<string>();
+    const partnerLines = new Set([...partners].map((other) => pairKey(me!.id, other)));
+    svg.classed("has-focus", !!me);
+    parentLines
+      .classed("is-up", (p) => !!me && p.children.includes(me.id))
+      // the lines down from this person, and from the parents they share with brothers and sisters
+      .classed("is-down", (p) => !!me && !p.children.includes(me.id) && (p.parents.includes(me.id) || p.parents.some((x) => parents.has(x))));
+    spouseLines.classed("is-down", (line) => partnerLines.has(line.key));
+    nodes
+      .classed("is-parent", (n) => parents.has(n.person.id))
+      .classed("is-child", (n) => children.has(n.person.id))
+      .classed("is-sibling", (n) => siblings.has(n.person.id))
+      .classed("is-related", (n) => !!me && (n.person.id === me.id || parents.has(n.person.id) || children.has(n.person.id) || siblings.has(n.person.id) || partners.has(n.person.id)));
+  };
+  const showFamily = (): void => highlight(hovered ?? pinned);
+  /** Lets go of the clicked card after a few seconds, but never while the mouse is over a card. */
+  const unpinSoon = (): void => {
+    clearTimeout(pinTimer);
+    if (pinned === null) return;
+    pinTimer = setTimeout(() => {
+      if (hovered !== null) return;
+      pinned = null;
+      showFamily();
+    }, PIN_MS);
+  };
+  nodes.on("mouseenter", (_event: MouseEvent, n) => {
+    hovered = n.person.id;
+    clearTimeout(pinTimer);
+    showFamily();
+  });
+  nodes.on("mouseleave", () => {
+    hovered = null;
+    showFamily();
+    unpinSoon();
+  });
+  svg.on("click.family", (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest?.(".ft-node")) return;
+    pinned = null;
+    clearTimeout(pinTimer);
+    showFamily();
+  });
+
   // the clicked card becomes the selected person, which keyboard shortcuts act on
   const select = (card: Element, id: string): void => {
     container.querySelectorAll?.(".ft-node.is-selected").forEach((el) => el.classList.remove("is-selected"));
     card.classList?.add("is-selected");
+    pinned = id;
+    showFamily();
+    unpinSoon();
     ctx.onSelect?.(id);
   };
   nodes.on("click", function (event: MouseEvent, n) {
@@ -248,7 +337,7 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
       const shownName = masked ? maskedName(p) : p.name;
       html += `<div class="ft-card-name${!masked && noteLink(p.note) ? " has-note" : ""}">${escapeHtml(truncate(shownName, 20))}</div>`;
 
-      const { photo, lines } = cardContent(p, ctx.cardFields, ctx.maskLiving);
+      const { photo, lines } = cardContent(p, ctx.cardFields, ctx.maskLiving, peopleById);
       if (photo && p.image) {
         html += `<div class="ft-card-image-container">`;
         html += `<div class="ft-card-image-frame${p.showWholeImage ? " is-whole" : ""}">`;
@@ -265,6 +354,8 @@ export function renderTree(container: HTMLElement, ctx: RenderContext): TreeCont
       html += `</div>`;
       return html;
     });
+
+  showFamily();
 
   // Order numbers go last so they sit on top of lines, rings and cards.
   const marks = root

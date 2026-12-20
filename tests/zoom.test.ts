@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { NODE_W } from "../src/layout";
 import { renderTree } from "../src/render";
 import { addPerson, createPerson } from "../src/service";
@@ -342,4 +342,125 @@ test("a guest from another tree is drawn faded, with a corner link to their own 
   const labels = container.findAll((e) => (e.getAttribute("class") ?? "").split(" ").includes("ft-card-menu-item")).map((e) => e.getAttribute("aria-label"));
   assert.ok(labels.includes("Open in its tree"));
   assert.ok(!labels.some((l) => /^Create note/.test(l ?? "")));
+});
+
+test("hovering or clicking a card lights up its parents' lines and cards, and the others fade", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const tree = emptyTree();
+  for (const [id, name] of [["ann", "Ann"], ["bo", "Bo"], ["cy", "Cy"], ["di", "Di"], ["ed", "Ed"]]) addPerson(tree, createPerson({ id, name }));
+  const by = (id: string) => tree.people.find((p) => p.id === id)!;
+  by("cy").parents = ["ann", "bo"];
+  by("di").parents = ["ann", "bo"];
+  by("ann").spouses = [{ id: "bo", status: "married" }];
+  by("bo").spouses = [{ id: "ann", status: "married" }];
+
+  const container = new FakeElement("div");
+  renderTree(container as unknown as HTMLElement, {
+    tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
+    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+  });
+  const has = (e: FakeElement, cls: string) => (e.getAttribute("class") ?? "").split(" ").includes(cls);
+  const svg = container.find((e) => e.tagName === "svg")!;
+  const cards = container.findAll((e) => has(e, "ft-node"));
+  const card = (id: string) => cards.find((c) => (c as any).__data__.person.id === id)!;
+  const lines = container.findAll((e) => has(e, "ft-parent"));
+  const withClass = (cls: string) => cards.filter((c) => has(c, cls)).map((c) => (c as any).__data__.person.id).sort();
+  const fire = (e: FakeElement, type: string) => e.listeners.get(type)!.call(e, { type, target: { closest: () => null } });
+
+  assert.ok(!has(svg, "has-focus"));
+  fire(card("cy"), "mouseenter");
+  assert.ok(has(svg, "has-focus"));
+  assert.deepEqual(withClass("is-parent"), ["ann", "bo"]);
+  assert.deepEqual(withClass("is-sibling"), ["di"]);
+  assert.deepEqual(withClass("is-related"), ["ann", "bo", "cy", "di"], "the person, parents and sister stay clear; Ed fades");
+  const up = lines.filter((l) => has(l, "is-up")).map((l) => (l as any).__data__.children);
+  assert.ok(up.every((c: string[]) => c.includes("cy")), "only lines that lead to Cy");
+  assert.ok(up.some((c: string[]) => c.length === 1), "Cy's own drop is lit");
+  assert.ok(!lines.some((l) => has(l, "is-up") && (l as any).__data__.children.join() === "di"), "Di's drop is not lit as strongly");
+  const dropToDi = lines.find((l) => (l as any).__data__.children.join() === "di")!;
+  assert.ok(has(dropToDi, "is-down") && !has(dropToDi, "is-up"), "but it is lit softly, so the family reads as a whole");
+  assert.ok(lines.every((l) => !(has(l, "is-up") && has(l, "is-down"))), "a line is never lit both ways");
+
+  fire(card("cy"), "mouseleave");
+  assert.ok(!has(svg, "has-focus"), "nothing stays lit after the mouse leaves");
+
+  fire(card("ann"), "mouseenter");
+  assert.deepEqual(withClass("is-child"), ["cy", "di"]);
+  assert.ok(lines.every((l) => has(l, "is-down")), "all of Ann's children's lines are lit more softly");
+  fire(card("ann"), "mouseleave");
+
+  // a click keeps the highlight until the background is clicked
+  fire(card("cy"), "click");
+  fire(card("cy"), "mouseleave");
+  assert.ok(has(svg, "has-focus"));
+  assert.deepEqual(withClass("is-parent"), ["ann", "bo"]);
+  fire(card("ed"), "mouseenter");
+  assert.deepEqual(withClass("is-related"), ["ed"], "hovering another card shows theirs meanwhile");
+  fire(card("ed"), "mouseleave");
+  assert.deepEqual(withClass("is-parent"), ["ann", "bo"], "and Cy's comes back");
+  fire(svg, "click");
+  assert.ok(!has(svg, "has-focus"));
+});
+
+test("half-brothers and sisters are lit too, with the lines from the parent they share", () => {
+  const tree = emptyTree();
+  for (const [id, name] of [["ann", "Ann"], ["bo", "Bo"], ["cy", "Cy"], ["di", "Di"], ["ed", "Ed"], ["fay", "Fay"]]) addPerson(tree, createPerson({ id, name }));
+  const by = (id: string) => tree.people.find((p) => p.id === id)!;
+  by("cy").parents = ["ann", "bo"];
+  by("di").parents = ["ann", "ed"]; // Cy's half-brother through Ann
+  by("fay").parents = ["bo", "ed"]; // Cy's half-sister through Bo
+  const container = new FakeElement("div");
+  renderTree(container as unknown as HTMLElement, {
+    tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
+    onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+  });
+  const has = (e: FakeElement, cls: string) => (e.getAttribute("class") ?? "").split(" ").includes(cls);
+  const cards = container.findAll((e) => has(e, "ft-node"));
+  const card = (id: string) => cards.find((c) => (c as any).__data__.person.id === id)!;
+  card("cy").listeners.get("mouseenter")!.call(card("cy"), { type: "mouseenter" });
+  assert.deepEqual(cards.filter((c) => has(c, "is-sibling")).map((c) => (c as any).__data__.person.id).sort(), ["di", "fay"]);
+  const soft = container.findAll((e) => has(e, "ft-parent") && has(e, "is-down"));
+  const kidsLit = new Set(soft.flatMap((l) => (l as any).__data__.children));
+  assert.ok(kidsLit.has("di") && kidsLit.has("fay"), "the drops to both half-siblings are lit");
+});
+
+test("a clicked card's family stays lit for a few seconds, and only fades while the mouse is off the cards", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const tree = emptyTree();
+    for (const [id, name] of [["ann", "Ann"], ["cy", "Cy"]]) addPerson(tree, createPerson({ id, name }));
+    tree.people.find((p) => p.id === "cy")!.parents = ["ann"];
+    const container = new FakeElement("div");
+    renderTree(container as unknown as HTMLElement, {
+      tree, options: {}, colors: { extraColors: ["#000", "#000", "#000"] },
+      onPersonClick() {}, onNoteClick() {}, onNoteHover() {},
+    });
+    const has = (e: FakeElement, cls: string) => (e.getAttribute("class") ?? "").split(" ").includes(cls);
+    const svg = container.find((e) => e.tagName === "svg")!;
+    const cy = container.findAll((e) => has(e, "ft-node")).find((c) => (c as any).__data__.person.id === "cy")!;
+    const fire = (type: string) => cy.listeners.get(type)!.call(cy, { type, target: { closest: () => null } });
+
+    // clicked, then the mouse leaves: still lit a moment, then gone
+    fire("mouseenter");
+    fire("click");
+    fire("mouseleave");
+    mock.timers.tick(3999);
+    assert.ok(has(svg, "has-focus"), "still lit just before the time is up");
+    mock.timers.tick(1);
+    assert.ok(!has(svg, "has-focus"), "faded once the time is up");
+
+    // clicked and the mouse stays on a card: it does not fade, and the time starts again when it leaves
+    fire("mouseenter");
+    fire("click");
+    mock.timers.tick(20000);
+    assert.ok(has(svg, "has-focus"), "stays lit while the mouse is over a card");
+    fire("mouseleave");
+    assert.ok(has(svg, "has-focus"), "still lit right after leaving");
+    mock.timers.tick(3999);
+    assert.ok(has(svg, "has-focus"));
+    mock.timers.tick(1);
+    assert.ok(!has(svg, "has-focus"), "faded a few seconds after the mouse left");
+  } finally {
+    mock.timers.reset();
+  }
 });

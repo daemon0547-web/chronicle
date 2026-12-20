@@ -248,6 +248,44 @@
   outline-offset: 2px;
 }
 
+/*
+ * A person's direct family, shown while hovering or after clicking a card.
+ * Lines up to the parents and the parents' cards stand out most; children,
+ * brothers and sisters and partners are lighter; everyone else fades.
+ */
+.ft-link,
+.ft-node {
+  transition: opacity 0.12s;
+}
+
+.ft-svg.has-focus .ft-link:not(.is-up):not(.is-down) {
+  opacity: 0.2;
+}
+
+.ft-svg.has-focus .ft-node:not(.is-related) {
+  opacity: 0.4;
+}
+
+.ft-svg .ft-link.is-up {
+  stroke: var(--interactive-accent);
+  stroke-width: 3;
+}
+
+.ft-svg .ft-link.is-down {
+  stroke: var(--interactive-accent);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.ft-node.is-parent .ft-card {
+  box-shadow: 0 0 0 3px var(--interactive-accent);
+}
+
+.ft-node.is-child .ft-card,
+.ft-node.is-sibling .ft-card {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+}
+
 .ft-view-body {
   flex: 1;
   min-height: 0;

@@ -15,8 +15,8 @@ export const NODE_W = 140;
 export const NODE_H = 120; // legacy default, real heights come from cardHeight()
 
 /** Card height from what it shows. Keep in sync with styles.css (.ft-card). */
-export function cardHeight(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false): number {
-  const { photo, lines } = cardContent(p, fields, maskLiving);
+export function cardHeight(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false, people?: ReadonlyMap<string, Person>): number {
+  const { photo, lines } = cardContent(p, fields, maskLiving, people);
   let h = 45; // name + padding
   if (photo) h += 100;
   for (const line of lines) h += line.id === "dates" ? 20 : CARD_LINE_H;
@@ -63,9 +63,15 @@ export interface OrderMark {
   y: number;
 }
 
-/** One piece of a parent-to-child line. Only the drop into a child has a kind. */
+/**
+ * One piece of a parent-to-child line. Only the drop into a child has a kind.
+ * `parents` and `children` say whose line it is: the stems and the bar belong to all
+ * the children of the family, a drop to one child only.
+ */
 export interface ParentPath {
   path: string;
+  parents: string[];
+  children: string[];
   kind?: "adoptive" | "foster";
 }
 
@@ -117,7 +123,7 @@ interface Pt {
   y: number;
 }
 
-const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
+export const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const avg = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
 /** Past this many units the crossing polish is skipped, so a huge tree still draws quickly. */
 const MAX_POLISHED_UNITS = 400;
@@ -416,7 +422,7 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
     const lanes = Math.max(0, ...rows.get(g)!.map((u) => u.lanes));
     return lanes ? SPOUSE_PAD + lanes * SPOUSE_STEP : 0;
   };
-  const hOf = new Map(people.map((p) => [p.id, cardHeight(p, cardFields, maskLiving)]));
+  const hOf = new Map(people.map((p) => [p.id, cardHeight(p, cardFields, maskLiving, byId)]));
   const rowH = new Map<number, number>();
   const rowMinH = new Map<number, number>();
   for (const p of people) {
@@ -554,14 +560,15 @@ export function computeLayout(people: Person[], measure: TextMeasure, cardFields
     const lane = busLaneOf.get(grp) ?? 0;
     const busY = Math.min(parentRowBottom + BUS_PAD + lane * BUS_STEP, childTop - SPOUSE_PAD);
     const pts = anchors(grp);
-    for (const pt of pts) parentPaths.push({ path: `M${pt.x},${pt.y} V${busY}` });
+    const whose = { parents: grp.parents.map((p) => p.id), children: kids.map((k) => k.id) };
+    for (const pt of pts) parentPaths.push({ path: `M${pt.x},${pt.y} V${busY}`, ...whose });
     const all = [...pts.map((p) => p.x), ...kids.map(center)];
     const lo = Math.min(...all);
     const hi = Math.max(...all);
-    if (hi - lo > 0.5) parentPaths.push({ path: `M${lo},${busY} H${hi}` });
+    if (hi - lo > 0.5) parentPaths.push({ path: `M${lo},${busY} H${hi}`, ...whose });
     for (const k of kids) {
       const kind = kindOf(k, grp.parents);
-      parentPaths.push({ path: `M${center(k)},${busY} V${top(k)}`, ...(kind ? { kind } : {}) });
+      parentPaths.push({ path: `M${center(k)},${busY} V${top(k)}`, parents: whose.parents, children: [k.id], ...(kind ? { kind } : {}) });
     }
   }
 

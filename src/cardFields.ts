@@ -1,7 +1,7 @@
 import { getCustomValue } from "./customFields";
 import { formatDate } from "./dates";
 import { DETAIL_FIELDS } from "./fields";
-import { isLiving, maskedDates } from "./privacy";
+import { isLiving, maskedDates, maskedName } from "./privacy";
 import { Person } from "./types";
 
 /**
@@ -16,6 +16,7 @@ export interface CardFieldOption {
 export const CARD_FIELD_OPTIONS: CardFieldOption[] = [
   { id: "photo", label: "Photo" },
   { id: "dates", label: "Dates" },
+  { id: "parents", label: "Parents" },
   ...DETAIL_FIELDS.map((f) => ({ id: f.prop, label: f.label })),
 ];
 
@@ -45,9 +46,16 @@ export function cardFieldLabel(id: string): string {
 /**
  * What one person's card shows: the photo, and a line per chosen detail in the
  * order chosen. Empty values and unknown options are left out. With maskLiving, a
- * living person shows no photo and no details, only the masked dates.
+ * living person shows no photo and no details, only the masked dates, and living
+ * parents are named as masked. `people` is who is shown, so the parents line names
+ * only the parents that can be seen.
  */
-export function cardContent(p: Person, fields: readonly string[] = DEFAULT_CARD_FIELDS, maskLiving = false): { photo: boolean; lines: CardLine[] } {
+export function cardContent(
+  p: Person,
+  fields: readonly string[] = DEFAULT_CARD_FIELDS,
+  maskLiving = false,
+  people?: ReadonlyMap<string, Person>
+): { photo: boolean; lines: CardLine[] } {
   if (maskLiving && isLiving(p)) {
     const text = maskedDates(p);
     return { photo: false, lines: fields.includes("dates") && text ? [{ id: "dates", label: cardFieldLabel("dates"), text }] : [] };
@@ -59,6 +67,7 @@ export function cardContent(p: Person, fields: readonly string[] = DEFAULT_CARD_
     let text: string | undefined;
     if (custom !== undefined) text = getCustomValue(p, custom);
     else if (id === "dates") text = formatDates(p);
+    else if (id === "parents") text = parentNames(p, people, maskLiving);
     else if (CARD_FIELD_OPTIONS.some((o) => o.id === id)) text = (p[id as keyof Person] as string | undefined)?.trim();
     if (text) lines.push({ id, label: cardFieldLabel(id), text });
   }
@@ -80,6 +89,12 @@ export function moveCardField(fields: readonly string[], id: string, delta: -1 |
 export function renameCardField(fields: readonly string[], from: string, to: string | undefined): string[] {
   const old = customFieldId(from);
   return fields.flatMap((id) => (sameId(id, old) ? (to === undefined ? [] : [customFieldId(to)]) : [id]));
+}
+
+/** "Jorge Torres & Carmen Ruiz": the parents of a person that are in `people`. */
+function parentNames(p: Person, people: ReadonlyMap<string, Person> | undefined, maskLiving: boolean): string {
+  const parents = p.parents.map((id) => people?.get(id)).filter((x): x is Person => !!x);
+  return parents.map((x) => (maskLiving && isLiving(x) ? maskedName(x) : x.name)).join(" & ");
 }
 
 /** "1900–1980", "b. 1900" or "d. 1980". */

@@ -14,7 +14,7 @@ Interactive family trees for [Obsidian](https://obsidian.md). Each tree is a rea
 - **Tree info panel.** A right-sidebar panel with numbers about the open tree (people, generations, couples, birth years, average lifespan, common surnames) and the answers to relationship questions.
 - **Relationship calculator.** Works out relations such as "great-aunt", "2nd cousin once removed" or "mother-in-law" between any two people.
 - **Mask living people.** For sharing screenshots: anyone without a death date is shown as "Living Smith" with only their birth year, and their photo and details are hidden. Nothing in your files changes.
-- **Groups, custom fields and card contents.** Colour people by group, add your own fields, and choose what each card shows.
+- **Groups, custom fields and card contents.** Colour people by group, add your own fields, and choose what each card shows, including a line naming the person's parents.
 - **Cross-tree links.** Link a person to another tree.
 - **GEDCOM import and export.**
 - **Embeds.** Put a tree, or one branch of it, inside any note.
