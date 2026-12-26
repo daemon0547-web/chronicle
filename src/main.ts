@@ -5,6 +5,8 @@ import { importGedcom } from "./gedcom/import";
 import { importReport } from "./gedcom/report";
 import { DEFAULT_CARD_FIELDS } from "./cardFields";
 import { DEFAULT_TOOLBAR_ITEMS, readToolbarItems } from "./toolbar";
+import type { TabId } from "./fields";
+import { DEFAULT_TAB_ORDER, readTabOrder } from "./formTabs";
 import { CustomField, fieldsFor, readFields } from "./customFields";
 import { registerTreeCommands } from "./commands";
 import { RelativeKind, renderTree } from "./render";
@@ -59,6 +61,8 @@ export interface FamilyTreeSettings {
   customFields: CustomField[];
   /** The toolbar items a tree shows, in order: ids from TOOLBAR_ITEMS. */
   toolbarItems: string[];
+  /** The order of the tabs in the person form. */
+  personFormTabs: TabId[];
 }
 
 const DEFAULT_SETTINGS: FamilyTreeSettings = {
@@ -78,6 +82,7 @@ const DEFAULT_SETTINGS: FamilyTreeSettings = {
   openInfoPanel: true,
   customFields: [],
   toolbarItems: [...DEFAULT_TOOLBAR_ITEMS],
+  personFormTabs: [...DEFAULT_TAB_ORDER],
 };
 
 export default class FamilyTreePlugin extends Plugin {
@@ -724,7 +729,14 @@ export default class FamilyTreePlugin extends Plugin {
     this.settings.openInfoPanel = saved.openInfoPanel !== false;
     this.settings.customFields = readFields(saved.customFields);
     this.settings.toolbarItems = readToolbarItems(saved.toolbarItems);
+    this.settings.personFormTabs = readTabOrder(saved.personFormTabs);
     this.applyDateSettings();
+  }
+
+  /** Saves the order of the person form's tabs; forms already open pick it up when they redraw. */
+  async setPersonFormTabs(order: TabId[]): Promise<void> {
+    this.settings.personFormTabs = order;
+    await this.saveSettings();
   }
 
   /** Saves which toolbar items are shown, in order, and redraws every tree's toolbar. */

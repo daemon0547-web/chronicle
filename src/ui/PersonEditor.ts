@@ -2,6 +2,7 @@ import { CustomField } from "../customFields";
 import { formatDate } from "../dates";
 import { App, ButtonComponent, ColorComponent, Notice, Setting } from "obsidian";
 import { DETAIL_FIELDS, EVENT_PARTS, EVENT_TYPES, isDeceased, TabId, TABS } from "../fields";
+import { tabsInOrder } from "../formTabs";
 import { imageStyle, MAX_ZOOM, positionParts } from "../image";
 import type FamilyTreePlugin from "../main";
 import { sortByDate } from "../order";
@@ -40,8 +41,8 @@ export class PersonEditor {
   private form: FormState = emptyForm();
   /** The saved values the form started from; used to spot unsaved changes. */
   private base: FormState = emptyForm();
-  /** The tab on screen; it stays open when the form redraws. */
-  private tab: TabId = "basics";
+  /** The tab on screen; it stays open when the form redraws. Until one is chosen, the first tab in the user's order. */
+  private tab: TabId | null = null;
   private showTab: (tab: TabId) => void = () => {};
   private rendered = "";
   private busy = false;
@@ -119,7 +120,7 @@ export class PersonEditor {
   }
 
   private signature(): string {
-    return JSON.stringify([this.tree, this.plugin.settings.extraColors, this.plugin.settings.customFields]);
+    return JSON.stringify([this.tree, this.plugin.settings.extraColors, this.plugin.settings.customFields, this.plugin.settings.personFormTabs]);
   }
 
   /** After a write, the form matches the file again. */
@@ -138,7 +139,8 @@ export class PersonEditor {
     el.empty();
 
     const bar = el.createDiv({ cls: "ft-tabs", attr: { role: "tablist" } });
-    const tabs = TABS.map(([id, label]) => {
+    const order = tabsInOrder(this.plugin.settings.personFormTabs);
+    const tabs = order.map(([id, label]) => {
       const button = bar.createEl("button", { text: label, cls: "ft-tab", attr: { type: "button", role: "tab" } });
       button.onclick = () => this.showTab(id);
       return { id, button, panel: el.createDiv({ cls: "ft-tab-panel", attr: { role: "tabpanel" } }) };
@@ -204,6 +206,7 @@ export class PersonEditor {
 
     for (const [id] of TABS) this.renderCustom(panel(id), id);
 
+    this.tab ??= order[0][0];
     this.showTab(this.tab);
 
     const buttons = el.createDiv({ cls: "ft-modal-buttons" });

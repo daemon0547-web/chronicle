@@ -5,6 +5,8 @@ import { DATE_ORDERS, DateOrder, DISPLAY_FORMATS, formatDate } from "./dates";
 import type FamilyTreePlugin from "./main";
 import { CUSTOM_PALETTE_ID, PALETTES } from "./palettes";
 import type { Gender } from "./types";
+import type { TabId } from "./fields";
+import { DEFAULT_TAB_ORDER, moveTab, tabsInOrder } from "./formTabs";
 import { DEFAULT_TOOLBAR_ITEMS, moveToolbarItem, toolbarItemLabel } from "./toolbar";
 import { TextPromptModal } from "./ui/TextPromptModal";
 
@@ -189,6 +191,31 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    new Setting(containerEl)
+      .setName("Person form tabs")
+      .setDesc("The order of the tabs (Basics, More details, …) in the form you use to add or edit a person. The form opens on the first one.")
+      .setHeading();
+    this.renderFormTabs(containerEl.createDiv());
+  }
+
+  /** The tabs of the person form in their order, with arrows to move them. Only this part redraws. */
+  private renderFormTabs(el: HTMLElement): void {
+    el.empty();
+    const order = this.plugin.settings.personFormTabs;
+    const update = async (next: TabId[]) => {
+      await this.plugin.setPersonFormTabs(next);
+      this.renderFormTabs(el);
+    };
+    tabsInOrder(order).forEach(([id, label], i) => {
+      new Setting(el)
+        .setName(label)
+        .addExtraButton((b) => b.setIcon("arrow-up").setTooltip("Move up").setDisabled(i === 0).onClick(() => void update(moveTab(order, id, -1))))
+        .addExtraButton((b) => b.setIcon("arrow-down").setTooltip("Move down").setDisabled(i === order.length - 1).onClick(() => void update(moveTab(order, id, 1))));
+    });
+    new Setting(el).addButton((b) =>
+      b.setButtonText("Reset order").setDisabled(order.every((id, i) => id === DEFAULT_TAB_ORDER[i])).onClick(() => void update([...DEFAULT_TAB_ORDER]))
+    );
   }
 
   private displayAppearance(containerEl: HTMLElement): void {
