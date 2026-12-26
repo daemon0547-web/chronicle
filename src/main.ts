@@ -4,6 +4,7 @@ import { exportGedcom, gedcomFileName } from "./gedcom/export";
 import { importGedcom } from "./gedcom/import";
 import { importReport } from "./gedcom/report";
 import { DEFAULT_CARD_FIELDS } from "./cardFields";
+import { DEFAULT_TOOLBAR_ITEMS, readToolbarItems } from "./toolbar";
 import { CustomField, fieldsFor, readFields } from "./customFields";
 import { registerTreeCommands } from "./commands";
 import { RelativeKind, renderTree } from "./render";
@@ -56,6 +57,8 @@ export interface FamilyTreeSettings {
   openInfoPanel: boolean;
   /** Custom person fields every tree has (presets); trees can add their own. */
   customFields: CustomField[];
+  /** The toolbar items a tree shows, in order: ids from TOOLBAR_ITEMS. */
+  toolbarItems: string[];
 }
 
 const DEFAULT_SETTINGS: FamilyTreeSettings = {
@@ -74,6 +77,7 @@ const DEFAULT_SETTINGS: FamilyTreeSettings = {
   layoutAnchor: "",
   openInfoPanel: true,
   customFields: [],
+  toolbarItems: [...DEFAULT_TOOLBAR_ITEMS],
 };
 
 export default class FamilyTreePlugin extends Plugin {
@@ -719,7 +723,15 @@ export default class FamilyTreePlugin extends Plugin {
     this.settings.layoutAnchor = typeof saved.layoutAnchor === "string" ? saved.layoutAnchor : "";
     this.settings.openInfoPanel = saved.openInfoPanel !== false;
     this.settings.customFields = readFields(saved.customFields);
+    this.settings.toolbarItems = readToolbarItems(saved.toolbarItems);
     this.applyDateSettings();
+  }
+
+  /** Saves which toolbar items are shown, in order, and redraws every tree's toolbar. */
+  async setToolbarItems(items: string[]): Promise<void> {
+    this.settings.toolbarItems = items;
+    await this.saveSettings();
+    this.refreshViews();
   }
 
   /** Saves what cards show, in order, and redraws every tree. */

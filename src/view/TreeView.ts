@@ -163,57 +163,60 @@ export class TreeView extends ItemView {
       button.onclick = callback;
       return button;
     };
-    this.undoButton = addIcon("rotate-ccw", "Undo (Ctrl+Z)", () => void (this.filePath && this.plugin.undo(this.filePath)));
-    this.redoButton = addIcon("rotate-cw", "Redo (Ctrl+Shift+Z)", () => void (this.filePath && this.plugin.redo(this.filePath)));
-    this.undoButton.disabled = this.redoButton.disabled = true;
-
-    addButton("Fit", () => this.controls?.fit()).title = "Fit the whole tree on screen";
-    this.addSearch(toolbar);
-
-    addButton("New tree", () => this.newTree());
-    addButton("Add person", () => this.addPerson()).disabled = !this.filePath;
-    addButton("Focus\u2026", () => void this.focus()).disabled = !this.filePath;
-    addButton("Show all", () => this.showWholeTree()).disabled = !this.filePath;
-
-    addButton("Fields\u2026", () => {
-      if (this.filePath) new TreeFieldsModal(this.app, this.plugin, this.filePath).open();
-    }).disabled = !this.filePath;
-
-    addButton("Groups\u2026", () => {
-      if (this.filePath) new GroupsModal(this.app, this.plugin, this.filePath).open();
-    }).disabled = !this.filePath;
-
-    // group filter (filled after the tree loads)
-    this.groupSelect = toolbar.createEl("select");
-    this.groupSelect.disabled = !this.filePath;
-    this.groupSelect.onchange = () => {
-      this.options = { ...this.options, group: this.groupSelect!.value || undefined };
-      void this.renderBody();
+    const off = !this.filePath;
+    const numberBox = (title: string, key: "ancestors" | "descendants"): void => {
+      const input = toolbar.createEl("input", { type: "number" });
+      input.min = "0";
+      input.value = String(this.options[key] ?? 3);
+      input.title = title;
+      input.disabled = off;
+      input.onchange = () => {
+        const value = Number(input.value);
+        this.options = { ...this.options, [key]: Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined };
+        void this.renderBody();
+      };
     };
 
-    addButton("Copy embed", () => void this.copyEmbed()).disabled = !this.filePath;
-
-    const ancestorsInput = toolbar.createEl("input", { type: "number" });
-    ancestorsInput.min = "0";
-    ancestorsInput.value = String(this.options.ancestors ?? 3);
-    ancestorsInput.title = "Ancestor generations when focused";
-    ancestorsInput.disabled = !this.filePath;
-    ancestorsInput.onchange = () => {
-      const value = Number(ancestorsInput.value);
-      this.options = { ...this.options, ancestors: Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined };
-      void this.renderBody();
+    // what each item draws; the settings say which are shown and in what order
+    const draw: Record<string, () => void> = {
+      undo: () => {
+        this.undoButton = addIcon("rotate-ccw", "Undo (Ctrl+Z)", () => void (this.filePath && this.plugin.undo(this.filePath)));
+        this.undoButton.disabled = true;
+      },
+      redo: () => {
+        this.redoButton = addIcon("rotate-cw", "Redo (Ctrl+Shift+Z)", () => void (this.filePath && this.plugin.redo(this.filePath)));
+        this.redoButton.disabled = true;
+      },
+      fit: () => void (addButton("Fit", () => this.controls?.fit()).title = "Fit the whole tree on screen"),
+      search: () => this.addSearch(toolbar),
+      newTree: () => void addButton("New tree", () => this.newTree()),
+      addPerson: () => void (addButton("Add person", () => this.addPerson()).disabled = off),
+      focus: () => void (addButton("Focus\u2026", () => void this.focus()).disabled = off),
+      showAll: () => void (addButton("Show all", () => this.showWholeTree()).disabled = off),
+      fields: () =>
+        void (addButton("Fields\u2026", () => {
+          if (this.filePath) new TreeFieldsModal(this.app, this.plugin, this.filePath).open();
+        }).disabled = off),
+      groups: () =>
+        void (addButton("Groups\u2026", () => {
+          if (this.filePath) new GroupsModal(this.app, this.plugin, this.filePath).open();
+        }).disabled = off),
+      // group filter (filled after the tree loads)
+      groupFilter: () => {
+        this.groupSelect = toolbar.createEl("select");
+        this.groupSelect.disabled = off;
+        this.groupSelect.onchange = () => {
+          this.options = { ...this.options, group: this.groupSelect!.value || undefined };
+          void this.renderBody();
+        };
+      },
+      copyEmbed: () => void (addButton("Copy embed", () => void this.copyEmbed()).disabled = off),
+      ancestors: () => numberBox("Ancestor generations when focused", "ancestors"),
+      descendants: () => numberBox("Descendant generations when focused", "descendants"),
     };
-
-    const descendantsInput = toolbar.createEl("input", { type: "number" });
-    descendantsInput.min = "0";
-    descendantsInput.value = String(this.options.descendants ?? 3);
-    descendantsInput.title = "Descendant generations when focused";
-    descendantsInput.disabled = !this.filePath;
-    descendantsInput.onchange = () => {
-      const value = Number(descendantsInput.value);
-      this.options = { ...this.options, descendants: Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined };
-      void this.renderBody();
-    };
+    // an item hidden in the settings leaves nothing behind for the redraw to touch
+    this.undoButton = this.redoButton = this.groupSelect = this.searchInput = null;
+    for (const id of this.plugin.settings.toolbarItems) draw[id]?.();
 
     this.unsubscribe?.();
     this.unsubscribe = null;
