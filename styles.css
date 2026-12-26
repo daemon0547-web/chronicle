@@ -631,3 +631,30 @@ button.ft-swatch.is-selected {
 .ft-info-clear {
   margin-top: 4px;
 }
+
+/* settings tabs */
+.ft-settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ft-settings-tab {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 6px 12px;
+  margin-bottom: -1px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ft-settings-tab:hover {
+  color: var(--text-normal);
+}
+.ft-settings-tab.is-active {
+  color: var(--text-normal);
+  border-bottom-color: var(--interactive-accent);
+}

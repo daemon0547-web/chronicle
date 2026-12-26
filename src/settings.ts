@@ -92,10 +92,36 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  /** The open tab; kept so a redraw after a change stays on it. */
+  private activeTab = "general";
+
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
 
+    const tabs: [id: string, label: string, draw: (el: HTMLElement) => void][] = [
+      ["general", "General", (el) => this.displayGeneral(el)],
+      ["appearance", "Appearance", (el) => this.displayAppearance(el)],
+      ["data", "Fields & dates", (el) => this.displayData(el)],      ["privacy", "Privacy", (el) => this.displayPrivacy(el)],
+      ["gedcom", "Import & export", (el) => this.displayGedcom(el)],
+    ];
+    if (!tabs.some(([id]) => id === this.activeTab)) this.activeTab = tabs[0][0];
+
+    const bar = containerEl.createDiv({ cls: "ft-settings-tabs", attr: { role: "tablist" } });
+    const panel = containerEl.createDiv({ cls: "ft-settings-panel", attr: { role: "tabpanel" } });
+    for (const [id, label, draw] of tabs) {
+      const button = bar.createEl("button", { cls: "ft-settings-tab", text: label, attr: { role: "tab" } });
+      button.toggleClass("is-active", id === this.activeTab);
+      button.setAttr("aria-selected", String(id === this.activeTab));
+      button.onclick = () => {
+        this.activeTab = id;
+        this.display();
+      };
+      if (id === this.activeTab) draw(panel);
+    }
+  }
+
+  private displayGeneral(containerEl: HTMLElement): void {
     new Setting(containerEl)
       .setName("Family tree folder")
       .setDesc("Folder where new trees are created. Each tree is a Markdown note; you can move it anywhere afterwards.")
@@ -138,36 +164,6 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(containerEl)
-      .setName("Card contents")
-      .setDesc("What each card shows under the name. A detail only takes room on cards of people who have it; hover a line on a card to see which detail it is.")
-      .setHeading();
-    const cardEl = containerEl.createDiv();
-    this.renderCardContents(cardEl);
-
-    new Setting(containerEl)
-      .setName("Toolbar")
-      .setDesc("The buttons and boxes above a tree, from left to right. Switch off the ones you don't use, and use the arrows to put the rest in the order you like. The tree picker is always there.")
-      .setHeading();
-    this.renderToolbarItems(containerEl.createDiv());
-
-    new Setting(containerEl)
-      .setName("Custom fields (all trees)")
-      .setDesc("Extra person fields every tree gets. A tree can add its own with the “Fields…” button in its toolbar, or replace one of these by giving its own field the same name. Renaming a field here does not move values already saved under the old name.")
-      .setHeading();
-    renderFieldList(this.app, containerEl.createDiv(), this.plugin.settings.customFields, async (fields, renamed) => {
-      // cards keep showing a renamed field, and stop showing a deleted one
-      let cards = this.plugin.settings.cardFields;
-      if (renamed) cards = renameCardField(cards, renamed.from, renamed.to);
-      for (const old of this.plugin.settings.customFields) {
-        const gone = !fields.some((f) => f.name.toLowerCase() === old.name.toLowerCase()) && old.name !== renamed?.from;
-        if (gone) cards = renameCardField(cards, old.name, undefined);
-      }
-      this.plugin.settings.customFields = fields;
-      await this.plugin.setCardFields(cards);
-      this.display();
-    });
-
     new Setting(containerEl).setName("Keyboard shortcuts").setHeading();
 
     new Setting(containerEl)
@@ -193,6 +189,23 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+  }
+
+  private displayAppearance(containerEl: HTMLElement): void {
+    this.displayColors(containerEl);
+
+    new Setting(containerEl)
+      .setName("Card contents")
+      .setDesc("What each card shows under the name. A detail only takes room on cards of people who have it; hover a line on a card to see which detail it is.")
+      .setHeading();
+    const cardEl = containerEl.createDiv();
+    this.renderCardContents(cardEl);
+
+    new Setting(containerEl)
+      .setName("Toolbar")
+      .setDesc("The buttons and boxes above a tree, from left to right. Switch off the ones you don't use, and use the arrows to put the rest in the order you like. The tree picker is always there.")
+      .setHeading();
+    this.renderToolbarItems(containerEl.createDiv());
 
     new Setting(containerEl).setName("Layout").setHeading();
 
@@ -212,6 +225,30 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
           })
       );
 
+  }
+
+  private displayData(containerEl: HTMLElement): void {
+    new Setting(containerEl)
+      .setName("Custom fields (all trees)")
+      .setDesc("Extra person fields every tree gets. A tree can add its own with the “Fields…” button in its toolbar, or replace one of these by giving its own field the same name. Renaming a field here does not move values already saved under the old name.")
+      .setHeading();
+    renderFieldList(this.app, containerEl.createDiv(), this.plugin.settings.customFields, async (fields, renamed) => {
+      // cards keep showing a renamed field, and stop showing a deleted one
+      let cards = this.plugin.settings.cardFields;
+      if (renamed) cards = renameCardField(cards, renamed.from, renamed.to);
+      for (const old of this.plugin.settings.customFields) {
+        const gone = !fields.some((f) => f.name.toLowerCase() === old.name.toLowerCase()) && old.name !== renamed?.from;
+        if (gone) cards = renameCardField(cards, old.name, undefined);
+      }
+      this.plugin.settings.customFields = fields;
+      await this.plugin.setCardFields(cards);
+      this.display();
+    });
+
+    this.displayDates(containerEl);
+  }
+
+  private displayPrivacy(containerEl: HTMLElement): void {
     new Setting(containerEl).setName("Privacy").setHeading();
 
     new Setting(containerEl)
@@ -237,10 +274,8 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
         })
       );
 
-    this.displayDates(containerEl);
-    this.displayGedcom(containerEl);
-    this.displayColors(containerEl);
   }
+
 
   private displayGedcom(containerEl: HTMLElement): void {
     new Setting(containerEl).setName("GEDCOM").setHeading();
