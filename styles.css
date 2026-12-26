@@ -658,3 +658,30 @@ button.ft-swatch.is-selected {
   color: var(--text-normal);
   border-bottom-color: var(--interactive-accent);
 }
+
+/* drag to reorder (settings lists) */
+.ft-drag-handle {
+  display: flex;
+  align-items: center;
+  margin-right: 8px;
+  color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ft-drag-handle:hover,
+.ft-drag-handle:focus-visible {
+  color: var(--text-normal);
+}
+.setting-item.is-dragging {
+  opacity: 0.5;
+}
+.setting-item.is-dragging .ft-drag-handle {
+  cursor: grabbing;
+}
+.setting-item.ft-drop-before {
+  box-shadow: 0 -2px 0 0 var(--interactive-accent);
+}
+.setting-item.ft-drop-after {
+  box-shadow: 0 2px 0 0 var(--interactive-accent);
+}

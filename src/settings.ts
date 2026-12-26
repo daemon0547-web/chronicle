@@ -1,13 +1,15 @@
 import { App, DropdownComponent, Notice, PluginSettingTab, Setting, TextComponent } from "obsidian";
-import { CARD_FIELD_OPTIONS, CUSTOM_PREFIX, cardFieldLabel, customFieldId, moveCardField, renameCardField } from "./cardFields";
+import { CARD_FIELD_OPTIONS, CUSTOM_PREFIX, cardFieldLabel, customFieldId, placeCardField, renameCardField } from "./cardFields";
 import { renderFieldList } from "./ui/CustomFieldModal";
 import { DATE_ORDERS, DateOrder, DISPLAY_FORMATS, formatDate } from "./dates";
 import type FamilyTreePlugin from "./main";
 import { CUSTOM_PALETTE_ID, PALETTES } from "./palettes";
 import type { Gender } from "./types";
 import type { TabId } from "./fields";
-import { DEFAULT_TAB_ORDER, moveTab, tabsInOrder } from "./formTabs";
-import { DEFAULT_TOOLBAR_ITEMS, moveToolbarItem, toolbarItemLabel } from "./toolbar";
+import { DEFAULT_TAB_ORDER, tabsInOrder } from "./formTabs";
+import { DEFAULT_TOOLBAR_ITEMS, toolbarItemLabel } from "./toolbar";
+import { moveToIndex } from "./reorder";
+import { makeSortable, SortableRow } from "./ui/sortable";
 import { TextPromptModal } from "./ui/TextPromptModal";
 
 /** Dropdown value shown while the pattern box holds a hand-typed pattern. */
@@ -30,8 +32,8 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
   }
 
   /**
-   * Card contents: the photo, then the shown lines in their order with arrows to
-   * move them, then everything that can still be switched on. Only this part redraws.
+   * Card contents: the photo, then the shown lines (drag them to reorder), then
+   * everything that can still be switched on. Only this part redraws.
    */
   private renderCardContents(el: HTMLElement): void {
     el.empty();
@@ -48,15 +50,13 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
     const presets = this.plugin.settings.customFields.map((f) => customFieldId(f.name));
     const isPreset = (id: string) => presets.some((p) => p.toLowerCase() === id.toLowerCase());
     const lines = shown.filter((id) => id !== "photo");
-    lines.forEach((id, i) => {
+    const rows: SortableRow[] = lines.map((id) => {
       const desc = id.startsWith(CUSTOM_PREFIX) ? (isPreset(id) ? "Custom field" : "Custom field of a tree") : "";
       const setting = new Setting(el).setName(cardFieldLabel(id)).setDesc(desc);
-      setting.addExtraButton((b) => b.setIcon("arrow-up").setTooltip("Move up").setDisabled(i === 0).onClick(() => void update(moveCardField(shown, id, -1))));
-      setting.addExtraButton((b) =>
-        b.setIcon("arrow-down").setTooltip("Move down").setDisabled(i === lines.length - 1).onClick(() => void update(moveCardField(shown, id, 1)))
-      );
       toggle(setting, id, true);
+      return { id, el: setting.settingEl };
     });
+    makeSortable(rows, (id, to) => void update(placeCardField(shown, id, to)));
 
     const hidden = [...CARD_FIELD_OPTIONS.map((o) => o.id).filter((id) => id !== "photo"), ...presets].filter(
       (id) => !shown.some((s) => s.toLowerCase() === id.toLowerCase())
@@ -65,7 +65,7 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
     for (const id of hidden) toggle(new Setting(el).setName(cardFieldLabel(id)).setDesc(id.startsWith(CUSTOM_PREFIX) ? "Custom field" : ""), id, false);
   }
 
-  /** Toolbar items: the shown ones in their order with arrows to move them, then the hidden ones. Only this part redraws. */
+  /** Toolbar items: the shown ones in the order you dragged them, then the hidden ones. Only this part redraws. */
   private renderToolbarItems(el: HTMLElement): void {
     el.empty();
     const shown = this.plugin.settings.toolbarItems;
@@ -76,14 +76,12 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
     const toggle = (setting: Setting, id: string, on: boolean) =>
       setting.addToggle((t) => t.setValue(on).onChange((value) => void update(value ? [...shown, id] : shown.filter((f) => f !== id))));
 
-    shown.forEach((id, i) => {
+    const rows: SortableRow[] = shown.map((id) => {
       const setting = new Setting(el).setName(toolbarItemLabel(id));
-      setting.addExtraButton((b) => b.setIcon("arrow-up").setTooltip("Move up").setDisabled(i === 0).onClick(() => void update(moveToolbarItem(shown, id, -1))));
-      setting.addExtraButton((b) =>
-        b.setIcon("arrow-down").setTooltip("Move down").setDisabled(i === shown.length - 1).onClick(() => void update(moveToolbarItem(shown, id, 1)))
-      );
       toggle(setting, id, true);
+      return { id, el: setting.settingEl };
     });
+    makeSortable(rows, (id, to) => void update(moveToIndex(shown, id, to)));
 
     const hidden = DEFAULT_TOOLBAR_ITEMS.filter((id) => !shown.includes(id));
     if (hidden.length) el.createDiv({ cls: "ft-hint ft-card-hidden-heading", text: "Not shown" });
@@ -199,7 +197,7 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
     this.renderFormTabs(containerEl.createDiv());
   }
 
-  /** The tabs of the person form in their order, with arrows to move them. Only this part redraws. */
+  /** The tabs of the person form in the order you dragged them. Only this part redraws. */
   private renderFormTabs(el: HTMLElement): void {
     el.empty();
     const order = this.plugin.settings.personFormTabs;
@@ -207,12 +205,8 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
       await this.plugin.setPersonFormTabs(next);
       this.renderFormTabs(el);
     };
-    tabsInOrder(order).forEach(([id, label], i) => {
-      new Setting(el)
-        .setName(label)
-        .addExtraButton((b) => b.setIcon("arrow-up").setTooltip("Move up").setDisabled(i === 0).onClick(() => void update(moveTab(order, id, -1))))
-        .addExtraButton((b) => b.setIcon("arrow-down").setTooltip("Move down").setDisabled(i === order.length - 1).onClick(() => void update(moveTab(order, id, 1))));
-    });
+    const rows: SortableRow[] = tabsInOrder(order).map(([id, label]) => ({ id, el: new Setting(el).setName(label).settingEl }));
+    makeSortable(rows, (id, to) => void update(moveToIndex(order, id as TabId, to)));
     new Setting(el).addButton((b) =>
       b.setButtonText("Reset order").setDisabled(order.every((id, i) => id === DEFAULT_TAB_ORDER[i])).onClick(() => void update([...DEFAULT_TAB_ORDER]))
     );
@@ -230,7 +224,7 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Toolbar")
-      .setDesc("The buttons and boxes above a tree, from left to right. Switch off the ones you don't use, and use the arrows to put the rest in the order you like. The tree picker is always there.")
+      .setDesc("The buttons and boxes above a tree, from left to right. Switch off the ones you don't use, and drag the rest into the order you like. The tree picker is always there.")
       .setHeading();
     this.renderToolbarItems(containerEl.createDiv());
 

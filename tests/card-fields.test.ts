@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CARD_FIELD_OPTIONS, cardContent, cardFieldLabel, customFieldId, DEFAULT_CARD_FIELDS, moveCardField, renameCardField } from "../src/cardFields";
+import { CARD_FIELD_OPTIONS, cardContent, cardFieldLabel, customFieldId, DEFAULT_CARD_FIELDS, placeCardField, renameCardField } from "../src/cardFields";
 import { cardHeight, computeLayout } from "../src/layout";
 import { addPerson, createPerson } from "../src/service";
 import { emptyTree } from "../src/types";
@@ -68,13 +68,15 @@ test("the settings name every card option, custom ones included", () => {
   assert.equal(cardFieldLabel("nope"), "nope");
 });
 
-test("a shown option moves up or down among the shown ones, and stops at the ends", () => {
+test("a shown option can be put at any line position, and the photo stays where it is", () => {
   const list = ["photo", "dates", "occupation", customFieldId("Clan")];
-  assert.deepEqual(moveCardField(list, "occupation", -1), ["photo", "occupation", "dates", customFieldId("Clan")]);
-  assert.deepEqual(moveCardField(list, "occupation", 1), ["photo", "dates", customFieldId("Clan"), "occupation"]);
-  assert.deepEqual(moveCardField(list, "dates", -1), list, "the photo is not a line, so dates are already first");
-  assert.deepEqual(moveCardField(list, customFieldId("Clan"), 1), list);
-  assert.deepEqual(moveCardField(list, "religion", 1), list, "an option that is not shown does not move");
+  assert.deepEqual(placeCardField(list, "occupation", 0), ["photo", "occupation", "dates", customFieldId("Clan")]);
+  assert.deepEqual(placeCardField(list, customFieldId("Clan"), 0), ["photo", customFieldId("Clan"), "dates", "occupation"]);
+  assert.deepEqual(placeCardField(list, "dates", 2), ["photo", "occupation", customFieldId("Clan"), "dates"]);
+  assert.deepEqual(placeCardField(list, "dates", 0), list, "the photo is not a line, so dates are already first");
+  assert.deepEqual(placeCardField(list, "religion", 0), list, "an option that is not shown does not move");
+  const photoLast = ["dates", "occupation", "photo"];
+  assert.deepEqual(placeCardField(photoLast, "occupation", 0), ["occupation", "dates", "photo"]);
 });
 
 test("renaming a custom field keeps it on the cards, in its place", () => {

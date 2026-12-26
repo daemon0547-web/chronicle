@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TABS } from "../src/fields";
-import { DEFAULT_TAB_ORDER, moveTab, readTabOrder, tabsInOrder } from "../src/formTabs";
+import { DEFAULT_TAB_ORDER, readTabOrder, tabsInOrder } from "../src/formTabs";
 
 test("by default the form's tabs are in the order they always had", () => {
   assert.deepEqual(DEFAULT_TAB_ORDER, TABS.map(([id]) => id));
@@ -27,10 +27,4 @@ test("tabs come out with their labels, in the chosen order", () => {
   const tabs = tabsInOrder(["card", ...DEFAULT_TAB_ORDER.filter((id) => id !== "card")]);
   assert.deepEqual(tabs[0], ["card", "Card"]);
   assert.equal(tabs.length, TABS.length);
-});
-
-test("a tab moves one place, and stops at the ends", () => {
-  assert.deepEqual(moveTab(DEFAULT_TAB_ORDER, "more", -1).slice(0, 2), ["more", "basics"]);
-  assert.deepEqual(moveTab(DEFAULT_TAB_ORDER, "basics", -1), DEFAULT_TAB_ORDER);
-  assert.deepEqual(moveTab(DEFAULT_TAB_ORDER, "card", 1), DEFAULT_TAB_ORDER);
 });

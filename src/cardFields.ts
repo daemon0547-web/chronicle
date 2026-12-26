@@ -2,6 +2,7 @@ import { getCustomValue } from "./customFields";
 import { formatDate } from "./dates";
 import { DETAIL_FIELDS } from "./fields";
 import { isLiving, maskedDates, maskedName } from "./privacy";
+import { moveToIndex } from "./reorder";
 import { Person } from "./types";
 
 /**
@@ -74,14 +75,12 @@ export function cardContent(
   return { photo: fields.includes("photo") && !!p.image, lines };
 }
 
-/** Moves a shown line one place up (-1) or down (1) among the lines; the photo has no place among them. */
-export function moveCardField(fields: readonly string[], id: string, delta: -1 | 1): string[] {
+/** Puts a shown line at position `to` among the lines (0 is first); the photo is not a line and keeps its place. */
+export function placeCardField(fields: readonly string[], id: string, to: number): string[] {
   const list = [...fields];
   const lineIdx = list.map((f, i) => (f === "photo" ? -1 : i)).filter((i) => i >= 0);
-  const at = lineIdx.findIndex((i) => list[i] === id);
-  const to = at + delta;
-  if (at < 0 || to < 0 || to >= lineIdx.length) return list;
-  [list[lineIdx[at]], list[lineIdx[to]]] = [list[lineIdx[to]], list[lineIdx[at]]];
+  const lines = moveToIndex(lineIdx.map((i) => list[i]), id, to);
+  lineIdx.forEach((slot, i) => (list[slot] = lines[i]));
   return list;
 }
 

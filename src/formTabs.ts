@@ -1,5 +1,4 @@
 import { TABS, TabId } from "./fields";
-import { moveToolbarItem } from "./toolbar";
 
 export const DEFAULT_TAB_ORDER: TabId[] = TABS.map(([id]) => id);
 
@@ -13,9 +12,4 @@ export function readTabOrder(value: unknown): TabId[] {
 /** The tabs with their labels, in the given order. */
 export function tabsInOrder(order: readonly TabId[]): (readonly [TabId, string])[] {
   return readTabOrder(order).map((id) => TABS.find(([tab]) => tab === id)!);
-}
-
-/** Moves a tab one place; a copy, unchanged at the ends. */
-export function moveTab(order: readonly TabId[], id: TabId, delta: -1 | 1): TabId[] {
-  return moveToolbarItem(order, id, delta) as TabId[];
 }

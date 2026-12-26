@@ -28,13 +28,3 @@ export function readToolbarItems(value: unknown): string[] {
   const known = new Set(DEFAULT_TOOLBAR_ITEMS);
   return value.filter((id, i): id is string => typeof id === "string" && known.has(id) && value.indexOf(id) === i);
 }
-
-/** Moves an item one place up or down in the list; a copy, unchanged at the ends or for an item not in it. */
-export function moveToolbarItem(items: readonly string[], id: string, delta: -1 | 1): string[] {
-  const list = [...items];
-  const at = list.indexOf(id);
-  const to = at + delta;
-  if (at < 0 || to < 0 || to >= list.length) return list;
-  [list[at], list[to]] = [list[to], list[at]];
-  return list;
-}
